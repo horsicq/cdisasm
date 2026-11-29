@@ -66,7 +66,8 @@ cdisasm_status CDISASM_CALL cdisasm_ppc_cpu_decode_flag_mask(cdisasm_ppc_cpu_id 
     flags->bitmap[1] = cdisasm_ppc_cpu_features(cpu);
     flags->bitmap[2] = flags->bitmap[1] & (CDISASM_PPC_FEATURE_FPU | CDISASM_PPC_FEATURE_VMX | CDISASM_PPC_FEATURE_PS | CDISASM_PPC_FEATURE_VSX |
                                            CDISASM_PPC_FEATURE_DFP | CDISASM_PPC_FEATURE_HTM | CDISASM_PPC_FEATURE_CRYPTO | CDISASM_PPC_FEATURE_PREFIXED |
-                                           CDISASM_PPC_FEATURE_MMA | CDISASM_PPC_FEATURE_SPE | CDISASM_PPC_FEATURE_QPX);
+                                           CDISASM_PPC_FEATURE_MMA | CDISASM_PPC_FEATURE_SPE | CDISASM_PPC_FEATURE_QPX |
+                                           CDISASM_PPC_FEATURE_EFP | CDISASM_PPC_FEATURE_LSP);
     return CDISASM_STATUS_OK;
 }
 static int ppc_selection(cdisasm_ppc_cpu_id cpu, uint32_t mode, const cdisasm_decode_flags *flags, uint64_t *features)
@@ -75,8 +76,10 @@ static int ppc_selection(cdisasm_ppc_cpu_id cpu, uint32_t mode, const cdisasm_de
     unsigned i;
     if (cdisasm_ppc_cpu_decode_flag_mask(cpu, mode, &accepted) != CDISASM_STATUS_OK) return 0;
     *features = cdisasm_ppc_cpu_features(cpu);
-    /* z0/z0h have no classic instruction storage mode. */
-    if ((cpu == CDISASM_PPC_CPU_E200Z0 || cpu == CDISASM_PPC_CPU_E200Z0H) && (!flags || !(flags->bitmap[0] & CDISASM_PPC_DECODE_VLE))) return 0;
+    /* These exact cores have no classic instruction storage mode. */
+    if ((cpu == CDISASM_PPC_CPU_E200Z0 || cpu == CDISASM_PPC_CPU_E200Z0H ||
+         cpu == CDISASM_PPC_CPU_E200Z425BN3 || cpu == CDISASM_PPC_CPU_E200Z710N3) &&
+        (!flags || !(flags->bitmap[0] & CDISASM_PPC_DECODE_VLE))) return 0;
     if (!flags) return 1;
     for (i = 0; i < CDISASM_DECODE_FLAGS_BITMAP_COUNT; ++i)
         if (flags->bitmap[i] & ~accepted.bitmap[i]) return 0;
@@ -87,8 +90,9 @@ static int ppc_selection(cdisasm_ppc_cpu_id cpu, uint32_t mode, const cdisasm_de
      * or feature-selection APIs become more permissive. */
     {
         uint64_t vector = *features & (CDISASM_PPC_FEATURE_VMX | CDISASM_PPC_FEATURE_VSX);
-        uint64_t dialect = *features & (CDISASM_PPC_FEATURE_PS | CDISASM_PPC_FEATURE_SPE | CDISASM_PPC_FEATURE_QPX);
+        uint64_t dialect = *features & (CDISASM_PPC_FEATURE_PS | CDISASM_PPC_FEATURE_SPE | CDISASM_PPC_FEATURE_QPX | CDISASM_PPC_FEATURE_LSP);
         if ((vector && dialect) || (dialect && (dialect & (dialect - 1)))) return 0;
+        if ((*features & CDISASM_PPC_FEATURE_EFP) && (vector || (dialect & ~CDISASM_PPC_FEATURE_LSP))) return 0;
     }
     return 1;
 }
@@ -150,7 +154,8 @@ int CDISASM_CALL cdisasm_ppc_form_available(const cdisasm_ppc_form *form, cdisas
     if (flags && (flags->bitmap[0] & CDISASM_PPC_DECODE_VLE)) {
         /* VLEPEM 2.2.1/Appendix B retain opcode 31 and the selected SPE
          * opcode-4 APU. GPR width for SPE does not imply 64-bit execution. */
-        if (!form->encoding && form->match[0] >> 26 != 31u && !(form->match[0] >> 26 == 4u && (form->features & CDISASM_PPC_FEATURE_SPE))) return 0;
+        if (!form->encoding && form->match[0] >> 26 != 31u &&
+            !(form->match[0] >> 26 == 4u && (form->features & (CDISASM_PPC_FEATURE_SPE | CDISASM_PPC_FEATURE_EFP | CDISASM_PPC_FEATURE_LSP)))) return 0;
     } else if (form->encoding) return 0;
     profiles = form->profile_mask | ((uint64_t)form->profile_mask_high[0] << 32) | ((uint64_t)form->profile_mask_high[1] << 40);
     return (form->mode_mask & (mode == 64 ? CDISASM_PPC_MODE_MASK_64 : CDISASM_PPC_MODE_MASK_32)) && (profiles & (UINT64_C(1) << CDISASM_CPU_ORDINAL_OF(cpu))) &&

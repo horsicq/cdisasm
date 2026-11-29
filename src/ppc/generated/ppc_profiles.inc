@@ -45,4 +45,6 @@ static const struct { const char *name; uint64_t features; uint32_t modes; } ppc
     {"403gcx",UINT64_C(4194437),1},
     {"power",UINT64_C(17179869190),1},
     {"power2",UINT64_C(51539607558),1},
+    {"e200z425bn3",UINT64_C(489627320325),1},
+    {"e200z710n3",UINT64_C(352188366853),1},
 };

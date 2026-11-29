@@ -62,7 +62,9 @@ typedef cdisasm_cpu_id cdisasm_ppc_cpu_id;
 #define CDISASM_PPC_CPU_403GCX (CDISASM_CPU_GROUP_PPC | 41u)
 #define CDISASM_PPC_CPU_POWER (CDISASM_CPU_GROUP_PPC | 42u)
 #define CDISASM_PPC_CPU_POWER2 (CDISASM_CPU_GROUP_PPC | 43u)
-#define CDISASM_PPC_CPU_COUNT 44u
+#define CDISASM_PPC_CPU_E200Z425BN3 (CDISASM_CPU_GROUP_PPC | 44u)
+#define CDISASM_PPC_CPU_E200Z710N3 (CDISASM_CPU_GROUP_PPC | 45u)
+#define CDISASM_PPC_CPU_COUNT 46u
 #define CDISASM_PPC_MODE_32 32u
 #define CDISASM_PPC_MODE_64 64u
 #define CDISASM_PPC_MODE_MASK_32 1u
@@ -102,6 +104,9 @@ typedef cdisasm_cpu_id cdisasm_ppc_cpu_id;
 /* Original RS/6000 POWER dialect, distinct from the PowerPC601 subset. */
 #define CDISASM_PPC_FEATURE_POWER (UINT64_C(1) << 34)
 #define CDISASM_PPC_FEATURE_POWER2 (UINT64_C(1) << 35)
+#define CDISASM_PPC_FEATURE_EFP (UINT64_C(1) << 36)
+#define CDISASM_PPC_FEATURE_LSP (UINT64_C(1) << 37)
+#define CDISASM_PPC_FEATURE_MPU (UINT64_C(1) << 38)
 /* bitmap[0]: controls; bitmap[1]: facility enable; bitmap[2]: disable.
  * Enable/disable must not intersect; enable must be available on the profile.
  * FPU, VMX and PS can be disabled when available on the selected profile.
@@ -279,6 +284,7 @@ typedef struct cdisasm_ppc_instruction {
 #define CDISASM_PPC_ALIAS_PREPEND 33u      /* prepend fixed first immediate (trap TO, mtcr FXM) */
 #define CDISASM_PPC_ALIAS_TRAP 34u         /* no operands: t param,0,0 */
 #define CDISASM_PPC_ALIAS_ROTATE32EXPR 35u /* POWER extract/insert/rotate/clear source expressions */
+#define CDISASM_PPC_ALIAS_IDENTITY 36u     /* alternate spelling with identical operands and bits */
 typedef struct cdisasm_ppc_alias {
     const char *name;
     uint32_t base_name_id;

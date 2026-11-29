@@ -76,6 +76,7 @@ static int ppc_alias_match(const cdisasm_ppc_alias *a, const cdisasm_ppc_instruc
     const cdisasm_ppc_operand *p = in->operand;
     if (!a->preferred || a->base_name_id != in->name_id) return 0;
     switch (a->kind) {
+        case CDISASM_PPC_ALIAS_IDENTITY: return 1;
         case CDISASM_PPC_ALIAS_WCLR:
             /* Original A2 UM v1.3 p512: L0/1 ignores the address in execution,
              * but only zero address fields can be omitted in exact output. */
@@ -165,6 +166,14 @@ static void ppc_alias_operands(ppc_text *t, const cdisasm_ppc_alias *a, const cd
 {
     const cdisasm_ppc_operand *p = in->operand;
     switch (a->kind) {
+        case CDISASM_PPC_ALIAS_IDENTITY: {
+            unsigned i;
+            for (i = 0; i < in->operand_count; ++i) {
+                ppc_put(t, i ? "," : " ");
+                ppc_operand(t, &p[i]);
+            }
+            break;
+        }
         case CDISASM_PPC_ALIAS_WCLR:
             ppc_put(t, " ");
             ppc_operand(t, &p[a->param == 2 ? 1 : 0]);
