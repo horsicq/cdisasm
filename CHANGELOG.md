@@ -1,0 +1,67 @@
+# cdisasm changelog
+
+## 12.20.0 — 2026-11-28
+
+- Release exact MPC5777M `e200z425bn3` and `e200z710n3` profiles with
+  xxasm 0.8.0: 678 LSP forms, ten manual LSP aliases, 32 scalar-EFP bindings,
+  three MPU operations and 151 SPR records. Both cores use 32-bit VLE with
+  BE instruction storage; data byte order remains independent. Existing
+  profile contracts and public IDs are preserved.
+- The shared catalog has 2,961 forms, 1,522 aliases, 46 profiles, 3,492 SPR
+  records and 43,957 intended pairs in 117 configurations. Of 1,154 new
+  pairs, 1,148 have exact independent witnesses. SPU remains a separate
+  199-form architecture with 587 independently assembled pairs.
+- Retain 43,853 exact assembly pairs, 40 ignored-field equivalences and
+  64 unverified pairs. Strict completeness remains FAIL: all original 58
+  gaps survive, with four new DNH and two signed-LSP-compare pairs. Vendor
+  wrong-byte results, 55 permissive reserved-source acceptances and ten
+  rejected LSP alias spellings remain classified separately.
+- Close the optional M68K-disabled build defect, both missing M68K catalog
+  samples, 96 MIPS audit dispositions and the MIPS16 RESTORE slow-case gap.
+  Preserve typed PPC decode-back, M68K/ColdFire behavior and all other
+  architecture regressions.
+- Publish the current exact-core scope and remaining-source ledger.
+  Numerical failures (18 historical plus 64 POWER10), seven privileged
+  emulator failures and untested physical/native-Windows platforms remain
+  explicit; encoding validation does not establish execution conformance.
+
+## 12.19.0 — 2026-11-27
+
+- Release the original-A2 additions with xxasm 0.7.0: zero-immediate `attn`,
+  eight external-PID transfers and distinct XO371 `mftb`, plus QPX-owned
+  AXUCR0 selector 976 read/write aliases. Preserve all prior IDs and profiles.
+  Totals: 2,246 forms, 1,493 aliases, 44 profiles, 3,341 SPR records and
+  42,803 intended pairs; all 80 added pairs have exact external witnesses.
+- Preserve typed public-form encoding and fix provisional forward-symbol TBR
+  selection without bypassing final validation. SPU remains 199 forms and
+  587 independently assembled pairs in a separate architecture.
+- Add pinned Ghidra evidence for 18 original `ehpriv` tuples; retain actual
+  LLVM10 QPX assembly. PPC strict completeness remains FAIL: 42,705 exact,
+  40 equivalence-only and 58 unverified. No decoder match substitutes for it.
+- Reconcile finite numerical, privileged-QEMU and native-collector evidence.
+  Preserve 18 historical and 64 POWER10 numerical failures, seven privileged
+  model/case failures, FreeBSD UNKNOWN and the unsupported masked guest.
+  No physical PPC or native Microsoft Windows execution is claimed.
+- Refresh installed scope documents, CXAsm integration, Linux/MinGW/Wine
+  publisher validation and native-Windows preparation; refresh retained MIPS
+  evidence only after the final source freeze.
+
+## 12.18.0 — 2026-11-24
+
+- Release the PPC gap-closure inventory: 2,245 forms, 1,491 aliases, 44
+  profiles and 3,340 finite SPR records. Preserve released identities and
+  typed public form recipes; add 250 forms, 1,049 aliases and four profiles
+  over12.17.0.
+- Reconcile ISA3.1/3.1B/3.1C controls and server policies; audit finite
+  implementation SPR inventories; add403GCX,460EX/EXr/GT, e6500 elemental
+  sync, original-A2 watch controls and explicit POWER/POWER2 inventories.
+- Add separate SPU decoder/formatter/public API:199 forms,31 aliases,
+  three profiles and28 named channels, with fixed BE instruction storage.
+  xxasm0.6.0 uses the same public recipes for verified SPU encoding.
+- Add conservative Linux PPC native identification from process-visible
+  auxv, with unknown fallbacks and no physical-host/PVR probing.
+- Publish/install PPC and SPU coverage and remaining-gap documents.
+  PPC independent assembly remains42,607 exact/40 equivalence-only/76
+  unverified; strict completeness still fails. SPU has587 exact pair witnesses.
+  Bounded QEMU evidence retains18 known numerical failures and establishes
+  no physical-hardware or full numerical conformance.
