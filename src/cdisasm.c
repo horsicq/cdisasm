@@ -25,6 +25,15 @@ size_t CDISASM_CALL cdisasm_instruction_size(cdisasm_cpu_id cpu_id)
 #if USE_ARCH_SPU
         case CDISASM_CPU_GROUP_SPU: return sizeof(cdisasm_spu_instruction);
 #endif
+#if USE_ARCH_MOS65XX
+        case CDISASM_CPU_GROUP_MOS65XX: return sizeof(cdisasm_mos65xx_instruction);
+#endif
+#if USE_ARCH_Z80
+        case CDISASM_CPU_GROUP_Z80: return sizeof(cdisasm_z80_instruction);
+#endif
+#if USE_ARCH_M680X
+        case CDISASM_CPU_GROUP_M680X: return sizeof(cdisasm_m680x_instruction);
+#endif
         default: return 0;
     }
 }
@@ -56,6 +65,15 @@ cdisasm_status CDISASM_CALL cdisasm_cpu_decode_flag_mask(cdisasm_cpu_id cpu_id, 
 #endif
 #if USE_ARCH_SPU
         case CDISASM_CPU_GROUP_SPU: return cdisasm_spu_cpu_decode_flag_mask((cdisasm_spu_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_MOS65XX
+        case CDISASM_CPU_GROUP_MOS65XX: return cdisasm_mos65xx_cpu_decode_flag_mask((cdisasm_mos65xx_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_Z80
+        case CDISASM_CPU_GROUP_Z80: return cdisasm_z80_cpu_decode_flag_mask((cdisasm_z80_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_M680X
+        case CDISASM_CPU_GROUP_M680X: return cdisasm_m680x_cpu_decode_flag_mask((cdisasm_m680x_cpu_id)cpu_id, mode, flags);
 #endif
         default: return CDISASM_STATUS_INVALID_ARGUMENT;
     }
@@ -93,6 +111,15 @@ uint32_t CDISASM_CALL cdisasm_decode(cdisasm_cpu_id cpu_id, uint32_t mode, const
 #endif
 #if USE_ARCH_SPU
         case CDISASM_CPU_GROUP_SPU: return cdisasm_spu_decode((cdisasm_spu_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_spu_instruction *)instruction);
+#endif
+#if USE_ARCH_MOS65XX
+        case CDISASM_CPU_GROUP_MOS65XX: return cdisasm_mos65xx_decode((cdisasm_mos65xx_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_mos65xx_instruction *)instruction);
+#endif
+#if USE_ARCH_Z80
+        case CDISASM_CPU_GROUP_Z80: return cdisasm_z80_decode((cdisasm_z80_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_z80_instruction *)instruction);
+#endif
+#if USE_ARCH_M680X
+        case CDISASM_CPU_GROUP_M680X: return cdisasm_m680x_decode((cdisasm_m680x_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_m680x_instruction *)instruction);
 #endif
         default: return 0;
     }

@@ -1,5 +1,12 @@
 # PowerPC coverage — cdisasm 12.20.0 / xxasm 0.8.0
 
+This PowerPC evidence inventory is retained unchanged in unpublished cdisasm
+12.21.0 / xxasm 0.9.0. The R5/R6 retro additions cover 31 profiles in
+separate MOS65XX, Z80 and M680X backends; the current `README.md` describes
+their coverage and witness rules.
+Their raw-directive/two-decoder rule does not change the PowerPC evidence
+counts or qualifications below.
+
 The released libraries provide the Job 30 exact-core source inventory as
 a finite, manually sourced encoding inventory:
 **2,961 forms, 1,522 aliases, 46 profiles and 3,492 SPR name records**.

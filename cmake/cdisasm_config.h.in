@@ -7,6 +7,9 @@
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_M68K
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_PPC
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_SPU
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_MOS65XX
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_Z80
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_M680X
 #cmakedefine01 CDISASM_CONFIG_USE_DISASM_FORMAT
 #cmakedefine01 CDISASM_CONFIG_USE_EXTRA_OPCODES
 #cmakedefine01 CDISASM_CONFIG_USE_MIPS_ALLEGREX_UNVERIFIED
@@ -58,6 +61,28 @@
 #  endif
 #else
 #  define USE_ARCH_SPU CDISASM_CONFIG_USE_ARCH_SPU
+#endif
+
+#if defined(USE_ARCH_MOS65XX)
+#  if USE_ARCH_MOS65XX != CDISASM_CONFIG_USE_ARCH_MOS65XX
+#    error "USE_ARCH_MOS65XX conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_MOS65XX CDISASM_CONFIG_USE_ARCH_MOS65XX
+#endif
+#if defined(USE_ARCH_Z80)
+#  if USE_ARCH_Z80 != CDISASM_CONFIG_USE_ARCH_Z80
+#    error "USE_ARCH_Z80 conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_Z80 CDISASM_CONFIG_USE_ARCH_Z80
+#endif
+#if defined(USE_ARCH_M680X)
+#  if USE_ARCH_M680X != CDISASM_CONFIG_USE_ARCH_M680X
+#    error "USE_ARCH_M680X conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_M680X CDISASM_CONFIG_USE_ARCH_M680X
 #endif
 
 #if defined(USE_DISASM_FORMAT)

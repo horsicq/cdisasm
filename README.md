@@ -1,14 +1,20 @@
 # cdisasm
 
-A C11 disassembler for x86, ARM, MIPS, Motorola 68000, PowerPC, and SPU. It
+A C11 disassembler for x86, ARM, MIPS, Motorola 68000, PowerPC, SPU, MOS 6502, Z80, and Motorola 8/16-bit families. It
 returns structured instructions and can format them as text. Coverage varies
 by CPU and instruction set.
 
-Release **12.20.0** adds the exact MPC5777M `e200z425bn3` and `e200z710n3`
-VLE profiles, LSP, scalar EFP and MPU forms. The PPC catalog has 2,961 forms
-across 46 profiles; 64 independent-assembly pairs remain unverified. See
+Unpublished version **12.21.0** includes the MOS65XX, Intel/Z80/SM83/eZ80 and
+Motorola/Hitachi 8/16-bit backends. R6 adds `65ce02`, `huc6280`, `hd6309`,
+`ez80` and `ez80-adl`. The opt-in `6502-undoc` (`6510` alias), `z80-undoc`
+and enhanced HD6309 instructions are community-documented, not
+manufacturer-documented. Public catalogs supply both decoding and xxasm
+encoding; runtime has no dependency on manuals or external oracles.
+The family sections below describe supported scope and exclusions.
+Existing PowerPC and SPU profiles are unchanged. Retained PPC evidence has
+43,891 exact pairs, four equivalence-only pairs and 62 unverified pairs; see
 [PPC coverage and remaining gaps](PPC_COVERAGE.md) and
-[SPU coverage](SPU_COVERAGE.md) for the finite supported scope.
+[SPU coverage](SPU_COVERAGE.md).
 
 ```sh
 cmake -S . -B build
@@ -19,3 +25,157 @@ Link `cdisasm::cdisasm`. See the [public headers](include/cdisasm/) for the API
 and supported CPU profiles.
 
 License: [MIT](LICENSE). See [additional notices](LICENSES/) for generated data.
+
+### MOS 6502 family
+
+`USE_ARCH_MOS65XX` builds the separate MOS backend and the installed
+`cdisasm::cdisasm_mos65xx` target (`mos65xx` package component). Public typed
+forms in `cdisasm_mos65xx.h` supply both decoding and xxasm encoding. Profiles
+are documented `6502`, common `65c02`, `r65c02`, `w65c02s`, `65816`, `65802`, `65ce02` and `huc6280`.
+The common CMOS profile excludes vendor bit operations and WDC WAI/STP;
+Rockwell and WDC inventories remain distinct. The opt-in `6502-undoc` profile
+(`6510` alias) adds all 105 NMOS cells, including JAM and unstable encodings;
+it is community-documented, not manufacturer-documented. Documented profiles
+retain their original decoding. 65CE02 adds Z/base-page/word-relative forms;
+HuC6280 adds mapper, port, test and seven-byte block-transfer instructions.
+4510 and 45GS02 remain separate, unsupported extensions.
+
+Classic profiles use mode16; 65816/65802 use logical mode24 (mode0 selects
+the profile default). 65802 computes logical bank addresses like65816 but
+has only16 physical address pins. All operand bytes are little endian.
+Zero decode flags select emulation with eight-bit M/X widths. Architecture
+flags `CDISASM_MOS65XX_DECODE_NATIVE`, `_M16` and `_X16` declare the current
+state; M16/X16 require native mode. Decoding never tracks state between calls.
+Results preserve encoded offsets without inventing unknown D/DBR/index values.
+
+BRK consumes its signature/padding byte, including on 6502, so a lone BRK
+opcode is truncated. HuC6280 instead uses the manual-defined one-byte BRK.
+65816/65802 relative targets wrap within the 16-bit program bank; 65CE02
+word-relative branches use the instruction address plus two as their PC base.
+Both formatter modes retain `z:/a:/f:` address qualifiers;
+`CDISASM_MOS65XX_FORMAT_EXACT_ENCODING` adds `.opXX` selectors for duplicate
+NOP, JAM, ANC and SBC encodings. These xxasm extensions
+preserve every byte. The result's status distinguishes empty, truncated,
+invalid, unsupported and bad-argument cases; checked generic decode preserves
+an output whose size or CPU group is invalid. Encoding tests establish no
+processor execution or cycle-accuracy claim.
+
+The MOS catalog contains 516 forms, 186 semantic names and 210 instruction
+alias entries. All 4,101 profile/state/opcode tuples have exact xxasm round
+trips. Every one of the 490 new 65CE02/HuC6280 opcode/profile tuples has an
+exact independent mnemonic assembly witness. Non-one-hot TAM/TMA masks are
+community-documented, not manufacturer-documented; all 512 raw controls have
+ASL and MAME agreement. The six earlier documented profiles retain 3,315
+independent mnemonic witnesses; 40 WDC reserved-NOP tuples use independent raw-data assembly plus Capstone
+and MAME decoding against the manufacturer table. All 105 added NMOS cells
+are transcribed from groepaz, "NMOS 6510 Unintended Opcodes - No More Secrets"
+v1.0 (2025), and agree with at least two independent oracles. Instability is
+a hardware property; encoding support makes no execution guarantee. The 35
+NMOS duplicate cells without exact mnemonic output retain two independent
+decoder witnesses. Nonzero ignored 65CE02 AUG payloads have internal exact
+round trips and MAME decoding, without exact external mnemonic assembly credit.
+Development tools and reports are not runtime dependencies or published inputs.
+
+### Intel, Z80, SM83 and eZ80 family
+
+The Z80-family backend (`USE_ARCH_Z80`) provides separate documented Z80,
+Intel 8080/8085, Z180, Hitachi HD64180 and Sharp SM83 (Game Boy) profiles.
+These profiles use little-endian operands and data, with 16-bit logical
+addresses. The public catalog retains prefix pages and indexed-CB byte order. Documented profiles
+reject ignored/repeated DD/FD prefixes. The opt-in `z80-undoc` profile accepts
+single ignored DD/FD prefixes; repeated prefixes and DD/FD before ED remain
+outside its finite grammar. Truncated supported prefixes report `TRUNCATED`.
+Formatting defaults to Zilog syntax; `CDISASM_Z80_FORMAT_INTEL_MNEMONICS` is an
+explicit 8080/8085-only choice. `CDISASM_Z80_FORMAT_EXACT_ENCODING` preserves
+form selection for exact reassembly. SM83 STOP consumes its documented `10 00`.
+The `z80-undoc` profile is community-documented, not manufacturer-documented,
+using Young/Wilmans, "The Undocumented Z80 Documented" v0.93 (2012). It adds
+1,076 candidate cells with two independent oracle witnesses: index-register
+halves, SLL/SL1, indexed-CB copies and BIT aliases, flag-only IN, OUT (C),0,
+qualified ED mirrors/NOPs and single ignored prefixes. Of the 1,090 candidate
+entries, two are covered indexed-CB dispatch transitions; six prefix chains
+are out of scope, and ED5D/6D/7D/77/7F/FE lack two agreeing witnesses and remain
+excluded. The separate `ez80` and `ez80-adl` profiles implement Zilog
+UM0077 instructions in 16-bit and 24-bit ADL modes, with per-instruction
+`.sis/.lis/.sil/.lil` width prefixes. Mode0 selects the profile default.
+Short encoded addresses preserve their width; MBASE-dependent logical targets
+are flagged explicitly and do not set TARGET_KNOWN. The profile includes the
+F91-specific LD I,HL / LD HL,I forms. Mixed-width immediate JP is rejected
+where UM0077 prohibits it. Repeated mode/index prefixes are outside the finite
+eZ80 grammar; the F91-specific transfers are not promised on earlier derivatives.
+All 3,150 earlier documented tuples are independently witnessed: 3,144 by
+mnemonic assembly and six ED63/ED6B tuples by raw-data assembly plus MAME/GNU decoding.
+The nine profiles contain 5,014 public forms: 1,832 earlier forms and 3,182
+eZ80 forms. The earlier 4,924 tuples plus 9,196 eZ80 profile/mode/form tuples
+all round-trip. Independent eZ80 validation covers 4,598 distinct mode/forms:
+4,578 exact mnemonic witnesses and 20 raw-data/two-decoder witnesses.
+
+### Motorola and Hitachi 8/16-bit family
+
+The Motorola 8/16-bit backend (`USE_ARCH_M680X`) provides separate `6800`,
+`6801`, `6803`, `hd6301`, `hd6303`, `6805`, `68hc05`, `68hc08`, `68hcs08`,
+`6809`, `hd6309`, `68hc11` and `68hc12` profiles. Use the installed
+`cdisasm::cdisasm_m680x` target and `m680x` package component; typed public
+forms and operand recipes are in `cdisasm_m680x.h`. Logical code addresses
+are 16 bits, and encoded multibyte operands are big endian. Mode zero selects
+16 bits. The redundant big-endian decode flag is accepted; unknown flags in
+all eight words are rejected.
+
+Each profile retains its own opcode pages and addressing rules. Results
+preserve direct-page offsets, register lists, indexed displacement widths,
+indirection, updates and control postbytes. Unknown DP or index-register
+values do not become fabricated effective addresses. The exact formatter
+(`CDISASM_M680X_FORMAT_EXACT_ENCODING`) emits `.opXX` and `.pbXX` selectors
+for byte-preserving reassembly. Empty, truncated, invalid, unsupported and
+bad-argument results remain distinct.
+
+HD6309 enhanced instructions use the named Burke and Simpson/DeKok
+community references plus independent oracle corroboration. They are
+community-documented, not manufacturer-documented. Their encodings apply
+in emulation and native execution modes, so no artificial decoding-mode
+restriction is imposed. The CPU12 profile uses original 68HC12 MOVE
+PC-relative rules; it does not include HCS12X or XGATE. Manufacturer-reserved
+factory TMP2/TMP3 transfer controls report `UNSUPPORTED`. HC11 TEST has a
+documented encoding but requires hardware test mode for execution. Encoding
+and oracle checks make no processor execution or timing claim.
+
+### Retro coverage inventory
+
+| Family | Profiles | Public forms | Profile/form/state tuples | Exact byte round trips |
+| --- | ---: | ---: | ---: | ---: |
+| MOS65XX | 9 | 516 | 4,101 | 57,414 |
+| Intel/Z80/SM83/eZ80 | 9 | 5,014 | 14,120 | 140,168 |
+| M680X | 13 | 1,370 | 3,634 | 195,612 |
+| Total | 31 | 6,900 | 21,855 | 393,194 |
+
+The retained R6 audits sample every intended tuple and reach every form, with
+zero internal gaps or mismatches. Readable semantic round trips total 326,589
+and are counted separately. External witnesses remain separate from these
+shared-catalog tests. The earlier 9,703 documented tuples retain 9,657
+mnemonic and 46 raw-data/two-decoder witnesses. R6 adds 490 MOS mnemonic
+witnesses, 436 HD6309 nominal mnemonic witnesses, and the distinct eZ80
+mode/form evidence above. The two earlier opt-in profiles add 1,181 community
+opcode cells. HD6309 additionally checks 5,888 control candidates: 4,445 legal
+and 1,443 invalid. Of the legal controls, 4,439 have exact two-lineage results;
+six retain a narrowly classified Capstone computed-target defect while both
+decoders agree on the encoding, operand form, displacement and length.
+M680X nominal witnesses comprise 3,632 ASL, one GNU HC11 TEST and one HSW12
+HC12 WAVR.
+
+The raw-directive witness rule retains unsuccessful mnemonic attempts, then
+requires an independent assembler to emit the exact bytes and two independent
+decoder lineages to agree with the source and cdisasm on instruction class,
+length and applicable operands. The 46 earlier documented tuples and 20
+distinct eZ80 mode/forms meet this rule. Such evidence is labeled
+`raw_directive_two_decoders`, never `mnemonic_exact`; it cannot replace
+implemented forms, typed decode-back or exact internal round trips. GNU as
+and objdump count as one lineage, as do ca65 and da65.
+
+Capstone 5.0.7 covers MOS/M680X; MAME, da65 and z80dasm provide secondary
+decoding. Strict validation retains narrow manual-cited differences and fails
+unexplained results. External text decoders do not expose every typed field.
+The three architecture options default ON and publish separate CMake
+components; disabling a family removes its API/processor availability.
+Manufacturer manuals and validation tools remain unpublished. The Nintendo
+manual used for SM83 is a public mirror with historic confidentiality markings
+and unverified release status; the PDF is retained only in the research cache.

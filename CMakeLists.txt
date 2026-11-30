@@ -92,6 +92,9 @@ option(USE_ARCH_MIPS "Build the MIPS decoder" ON)
 option(USE_ARCH_M68K "Build the Motorola 68000-family decoder" ON)
 option(USE_ARCH_PPC "Build the PowerPC decoder" ON)
 option(USE_ARCH_SPU "Build the separate SPU decoder" ON)
+option(USE_ARCH_MOS65XX "Build the MOS 6502/65C02/65C816 decoder" ON)
+option(USE_ARCH_Z80 "Build the Intel 8080/8085, Z80/Z180 and SM83 decoder" ON)
+option(USE_ARCH_M680X "Build the Motorola 6800/6805/6809/68HC11/CPU12 family decoder" ON)
 option(USE_DISASM_FORMAT "Build instruction formatting into cdisasm" ON)
 option(USE_EXTRA_OPCODES "Build extended opcode coverage into cdisasm" ON)
 option(USE_MIPS_ALLEGREX_UNVERIFIED "Build opt-in Allegrex source syntax with unknown physical effects" OFF)
@@ -160,6 +163,9 @@ foreach(_cdisasm_boolean IN ITEMS
         USE_ARCH_M68K
         USE_ARCH_PPC
         USE_ARCH_SPU
+        USE_ARCH_MOS65XX
+        USE_ARCH_Z80
+        USE_ARCH_M680X
         USE_DISASM_FORMAT
         USE_EXTRA_OPCODES
         USE_MIPS_ALLEGREX_UNVERIFIED
@@ -181,7 +187,10 @@ if(CDISASM_NORMALIZED_USE_DISASM_FORMAT
             OR CDISASM_NORMALIZED_USE_ARCH_MIPS
             OR CDISASM_NORMALIZED_USE_ARCH_M68K
             OR CDISASM_NORMALIZED_USE_ARCH_PPC
-            OR CDISASM_NORMALIZED_USE_ARCH_SPU))
+            OR CDISASM_NORMALIZED_USE_ARCH_SPU
+            OR CDISASM_NORMALIZED_USE_ARCH_MOS65XX
+            OR CDISASM_NORMALIZED_USE_ARCH_Z80
+            OR CDISASM_NORMALIZED_USE_ARCH_M680X))
     set(CDISASM_EFFECTIVE_USE_DISASM_FORMAT ON)
 endif()
 
@@ -225,6 +234,9 @@ set(CDISASM_CONFIG_USE_ARCH_MIPS ${CDISASM_NORMALIZED_USE_ARCH_MIPS})
 set(CDISASM_CONFIG_USE_ARCH_M68K ${CDISASM_NORMALIZED_USE_ARCH_M68K})
 set(CDISASM_CONFIG_USE_ARCH_PPC ${CDISASM_NORMALIZED_USE_ARCH_PPC})
 set(CDISASM_CONFIG_USE_ARCH_SPU ${CDISASM_NORMALIZED_USE_ARCH_SPU})
+set(CDISASM_CONFIG_USE_ARCH_MOS65XX ${CDISASM_NORMALIZED_USE_ARCH_MOS65XX})
+set(CDISASM_CONFIG_USE_ARCH_Z80 ${CDISASM_NORMALIZED_USE_ARCH_Z80})
+set(CDISASM_CONFIG_USE_ARCH_M680X ${CDISASM_NORMALIZED_USE_ARCH_M680X})
 set(CDISASM_CONFIG_USE_DISASM_FORMAT
     ${CDISASM_EFFECTIVE_USE_DISASM_FORMAT})
 set(CDISASM_CONFIG_USE_EXTRA_OPCODES
@@ -240,6 +252,9 @@ unset(CDISASM_CONFIG_USE_ARCH_MIPS)
 unset(CDISASM_CONFIG_USE_ARCH_M68K)
 unset(CDISASM_CONFIG_USE_ARCH_PPC)
 unset(CDISASM_CONFIG_USE_ARCH_SPU)
+unset(CDISASM_CONFIG_USE_ARCH_MOS65XX)
+unset(CDISASM_CONFIG_USE_ARCH_Z80)
+unset(CDISASM_CONFIG_USE_ARCH_M680X)
 unset(CDISASM_CONFIG_USE_DISASM_FORMAT)
 unset(CDISASM_CONFIG_USE_EXTRA_OPCODES)
 unset(CDISASM_CONFIG_USE_MIPS_ALLEGREX_UNVERIFIED)
@@ -355,12 +370,30 @@ endif()
 if(USE_ARCH_SPU)
     list(APPEND _cdisasm_sources src/spu/cdisasm_spu.c)
 endif()
+if(USE_ARCH_MOS65XX)
+    list(APPEND _cdisasm_sources src/mos65xx/cdisasm_mos65xx.c)
+endif()
+if(USE_ARCH_Z80)
+    list(APPEND _cdisasm_sources src/z80/cdisasm_z80.c)
+endif()
+if(USE_ARCH_M680X)
+    list(APPEND _cdisasm_sources src/m680x/cdisasm_m680x.c)
+endif()
 if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
     if(USE_ARCH_PPC)
         list(APPEND _cdisasm_sources src/ppc/cdisasm_ppc_format.c)
     endif()
     if(USE_ARCH_SPU)
         list(APPEND _cdisasm_sources src/spu/cdisasm_spu_format.c)
+    endif()
+    if(USE_ARCH_MOS65XX)
+        list(APPEND _cdisasm_sources src/mos65xx/cdisasm_mos65xx_format.c)
+    endif()
+    if(USE_ARCH_Z80)
+        list(APPEND _cdisasm_sources src/z80/cdisasm_z80_format.c)
+    endif()
+    if(USE_ARCH_M680X)
+        list(APPEND _cdisasm_sources src/m680x/cdisasm_m680x_format.c)
     endif()
     if(USE_ARCH_M68K)
         list(APPEND _cdisasm_sources src/m68k/cdisasm_m68k_format.c)
@@ -498,6 +531,27 @@ if(CDISASM_VERIFY_GENERATED)
             COMMENT "Checking the generated SPU descriptor tables"
             VERBATIM)
     endif()
+    if(USE_ARCH_MOS65XX)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_mos65xx.py" --check
+            COMMENT "Checking the generated MOS65XX descriptor tables"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_Z80)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_z80.py" --check
+            COMMENT "Checking the generated Z80 descriptor tables"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_M680X)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_m680x.py" --check
+            COMMENT "Checking the generated M680X descriptor tables"
+            VERBATIM)
+    endif()
 
     if(USE_ARCH_M68K)
         add_custom_command(TARGET cdisasm_check_generated POST_BUILD
@@ -553,6 +607,21 @@ if(USE_ARCH_SPU)
     add_library(cdisasm_spu INTERFACE)
     add_library(cdisasm::cdisasm_spu ALIAS cdisasm_spu)
     target_link_libraries(cdisasm_spu INTERFACE cdisasm)
+endif()
+if(USE_ARCH_MOS65XX)
+    add_library(cdisasm_mos65xx INTERFACE)
+    add_library(cdisasm::cdisasm_mos65xx ALIAS cdisasm_mos65xx)
+    target_link_libraries(cdisasm_mos65xx INTERFACE cdisasm)
+endif()
+if(USE_ARCH_Z80)
+    add_library(cdisasm_z80 INTERFACE)
+    add_library(cdisasm::cdisasm_z80 ALIAS cdisasm_z80)
+    target_link_libraries(cdisasm_z80 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_M680X)
+    add_library(cdisasm_m680x INTERFACE)
+    add_library(cdisasm::cdisasm_m680x ALIAS cdisasm_m680x)
+    target_link_libraries(cdisasm_m680x INTERFACE cdisasm)
 endif()
 
 if(USE_ARCH_M68K)
@@ -6356,6 +6425,213 @@ if(CDISASM_BUILD_FUZZERS)
     unset(_cdisasm_fuzz_link_sanitizers)
 endif()
 
+# M680X development checks remain active while retained MIPS verification is OFF.
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M680X)
+    foreach(_m680x_test IN ITEMS test_m680x test_m680x_catalog)
+        add_executable(cdisasm_${_m680x_test} tests/${_m680x_test}.c)
+        target_compile_features(cdisasm_${_m680x_test} PRIVATE c_std_11)
+        target_link_libraries(cdisasm_${_m680x_test} PRIVATE cdisasm)
+        add_test(NAME cdisasm_${_m680x_test} COMMAND cdisasm_${_m680x_test})
+        set_tests_properties(cdisasm_${_m680x_test} PROPERTIES LABELS "m680x;catalog")
+    endforeach()
+    if(_cdisasm_has_tools)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME cdisasm_m680x_generated COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_m680x.py" --check)
+            set_tests_properties(cdisasm_m680x_generated PROPERTIES LABELS "m680x;generated")
+            add_test(NAME cdisasm_m680x_known_guards COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m680x_known_guards.py")
+            set_tests_properties(cdisasm_m680x_known_guards PROPERTIES LABELS "m680x;differential")
+            if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+                add_executable(cdisasm_m680x_sweep tools/validation/m680x_sweep.c)
+                target_compile_features(cdisasm_m680x_sweep PRIVATE c_std_11)
+                target_link_libraries(cdisasm_m680x_sweep PRIVATE cdisasm)
+                find_program(CDISASM_M680X_PYTHON NAMES python3 HINTS /usr/bin NO_DEFAULT_PATH REQUIRED)
+                set(CDISASM_M680X_CAPSTONE_DIR "/home/hors/.cache/retro-work/tools/capstone-5.0.7"
+                    CACHE PATH "Pinned Capstone 5.0.7 shared library directory for M680X validation")
+                add_test(NAME cdisasm_m680x_differential COMMAND "${CDISASM_M680X_PYTHON}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m680x_diff.py"
+                    --sweep $<TARGET_FILE:cdisasm_m680x_sweep> --strict
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/m680x-differential.json")
+                set_tests_properties(cdisasm_m680x_differential PROPERTIES LABELS "m680x;differential"
+                    ENVIRONMENT "LD_LIBRARY_PATH=${CDISASM_M680X_CAPSTONE_DIR}" TIMEOUT 1800)
+                add_test(NAME cdisasm_m680x_secondary COMMAND "${CDISASM_M680X_PYTHON}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m680x_secondary.py"
+                    --sweep $<TARGET_FILE:cdisasm_m680x_sweep> --strict
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/m680x-secondary-raw"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/m680x-secondary.json")
+                set_tests_properties(cdisasm_m680x_secondary PROPERTIES LABELS "m680x;differential" TIMEOUT 1800)
+                add_test(NAME cdisasm_m680x_hd6309_controls COMMAND "${CDISASM_M680X_PYTHON}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m680x_hd6309_controls.py"
+                    --sweep $<TARGET_FILE:cdisasm_m680x_sweep> --strict
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/m680x-hd6309-controls-raw"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/m680x-hd6309-controls.json")
+                set_tests_properties(cdisasm_m680x_hd6309_controls PROPERTIES LABELS "m680x;differential"
+                    ENVIRONMENT "LD_LIBRARY_PATH=${CDISASM_M680X_CAPSTONE_DIR}" TIMEOUT 1800)
+            endif()
+        endif()
+    endif()
+endif()
+
+# Z80 development checks remain active while retained MIPS verification is OFF.
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_Z80)
+    foreach(_z80_test IN ITEMS test_z80 test_z80_catalog test_z80_ez80)
+        add_executable(cdisasm_${_z80_test} tests/${_z80_test}.c)
+        target_compile_features(cdisasm_${_z80_test} PRIVATE c_std_11)
+        target_link_libraries(cdisasm_${_z80_test} PRIVATE cdisasm)
+        add_test(NAME cdisasm_${_z80_test} COMMAND cdisasm_${_z80_test})
+        set_tests_properties(cdisasm_${_z80_test} PROPERTIES LABELS "z80;catalog")
+    endforeach()
+    if(_cdisasm_has_tools)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME cdisasm_z80_generated COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_z80.py" --check)
+            set_tests_properties(cdisasm_z80_generated PROPERTIES LABELS "z80;generated")
+            add_test(NAME cdisasm_z80_known_guards COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_known_guards.py")
+            set_tests_properties(cdisasm_z80_known_guards PROPERTIES LABELS "z80;differential")
+            add_test(NAME cdisasm_z80_ez80_guards COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_ez80.py" --guards)
+            set_tests_properties(cdisasm_z80_ez80_guards PROPERTIES LABELS "z80;ez80;differential")
+            add_test(NAME cdisasm_z80_undoc_guards COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_undoc_guards.py")
+            set_tests_properties(cdisasm_z80_undoc_guards PROPERTIES LABELS "z80;differential")
+            foreach(_oracle IN ITEMS secondary external_sweep)
+                add_test(NAME cdisasm_z80_${_oracle} COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_${_oracle}.py" --strict
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-${_oracle}-raw"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/z80-${_oracle}.json")
+                set_tests_properties(cdisasm_z80_${_oracle} PROPERTIES LABELS "z80;differential" TIMEOUT 1200)
+            endforeach()
+            if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+                add_executable(z80_ez80_sweep tools/validation/z80_ez80_sweep.c)
+                target_compile_features(z80_ez80_sweep PRIVATE c_std_11)
+                target_link_libraries(z80_ez80_sweep PRIVATE cdisasm)
+                add_test(NAME cdisasm_z80_ez80_differential COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_ez80.py" --strict
+                    --sweep $<TARGET_FILE:z80_ez80_sweep>
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-ez80-raw"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/z80-ez80.json")
+                set_tests_properties(cdisasm_z80_ez80_differential PROPERTIES LABELS "z80;ez80;differential;assembly" TIMEOUT 1800)
+                add_executable(z80_sweep tools/validation/z80_sweep.c)
+                target_compile_features(z80_sweep PRIVATE c_std_11)
+                target_link_libraries(z80_sweep PRIVATE cdisasm)
+                add_test(NAME cdisasm_z80_differential COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_diff.py"
+                    --sweep $<TARGET_FILE:z80_sweep> --strict
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/z80-differential.json")
+                set_tests_properties(cdisasm_z80_differential PROPERTIES LABELS "z80;differential" TIMEOUT 1200)
+                add_test(NAME cdisasm_z80_assembly COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_assembly.py" --strict
+                    --sweep $<TARGET_FILE:z80_sweep>
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-assembly-raw"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/z80-assembly.json")
+                set_tests_properties(cdisasm_z80_assembly PROPERTIES LABELS "z80;differential;assembly" TIMEOUT 1200)
+                add_test(NAME cdisasm_z80_undoc COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_undoc.py" --strict
+                    --sweep $<TARGET_FILE:z80_sweep>
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-undoc-raw"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/z80-undoc.json")
+                set_tests_properties(cdisasm_z80_undoc PROPERTIES LABELS "z80;differential;assembly" TIMEOUT 1200)
+                add_test(NAME cdisasm_z80_undoc_sweep COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_undoc_sweep.py" --strict
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-undoc-sweep-raw"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/z80-undoc-sweep.json")
+                set_tests_properties(cdisasm_z80_undoc_sweep PROPERTIES LABELS "z80;differential" TIMEOUT 1200)
+            endif()
+        endif()
+    endif()
+endif()
+if(_cdisasm_has_tests AND BUILD_TESTING AND CDISASM_BUILD_PACKAGE_TESTS)
+    add_test(NAME cdisasm_z80_package_matrix
+        COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR:PATH=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-DWORK_DIR:PATH=${CMAKE_CURRENT_BINARY_DIR}/z80-package-tests"
+            "-DGENERATOR:STRING=${CMAKE_GENERATOR}" "-DPLATFORM:STRING=${CMAKE_GENERATOR_PLATFORM}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/test_z80_package.cmake")
+    set_tests_properties(cdisasm_z80_package_matrix PROPERTIES LABELS "z80;package;install" RUN_SERIAL TRUE TIMEOUT 1200)
+    add_test(NAME cdisasm_m680x_package_matrix
+        COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR:PATH=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-DWORK_DIR:PATH=${CMAKE_CURRENT_BINARY_DIR}/m680x-package-tests"
+            "-DGENERATOR:STRING=${CMAKE_GENERATOR}" "-DPLATFORM:STRING=${CMAKE_GENERATOR_PLATFORM}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/test_m680x_package.cmake")
+    set_tests_properties(cdisasm_m680x_package_matrix PROPERTIES LABELS "m680x;package;install" RUN_SERIAL TRUE TIMEOUT 1200)
+endif()
+
+# MOS development verification remains active with general generated verification OFF.
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_MOS65XX)
+    foreach(_mos_test IN ITEMS test_mos65xx test_mos65xx_catalog)
+        add_executable(cdisasm_${_mos_test} tests/${_mos_test}.c)
+        target_compile_features(cdisasm_${_mos_test} PRIVATE c_std_11)
+        target_link_libraries(cdisasm_${_mos_test} PRIVATE cdisasm)
+        add_test(NAME cdisasm_${_mos_test} COMMAND cdisasm_${_mos_test})
+        set_tests_properties(cdisasm_${_mos_test} PROPERTIES LABELS "mos65xx;catalog")
+    endforeach()
+    if(_cdisasm_has_tools)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME cdisasm_mos65xx_generated
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_mos65xx.py" --check)
+            set_tests_properties(cdisasm_mos65xx_generated PROPERTIES LABELS "mos65xx;generated")
+            add_test(NAME cdisasm_mos65xx_extensions_guards COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/mos65xx_extensions_guards.py")
+            set_tests_properties(cdisasm_mos65xx_extensions_guards PROPERTIES LABELS "mos65xx;differential")
+            add_test(NAME cdisasm_mos65xx_known_guards
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/mos65xx_known_guards.py")
+            set_tests_properties(cdisasm_mos65xx_known_guards PROPERTIES LABELS "mos65xx;differential")
+            add_test(NAME cdisasm_mos65xx_undoc_guards
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/mos65xx_undoc_guards.py")
+            set_tests_properties(cdisasm_mos65xx_undoc_guards PROPERTIES LABELS "mos65xx;differential")
+            add_test(NAME cdisasm_retro_reserved_guards
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/retro_reserved_guards.py")
+            set_tests_properties(cdisasm_retro_reserved_guards PROPERTIES LABELS "mos65xx;z80;differential")
+            if(EXISTS "/home/hors/.cache/retro-work/tools/root/usr/bin/unidasm"
+                    AND EXISTS "/home/hors/.cache/retro-work/tools/root/usr/bin/da65")
+                add_test(NAME cdisasm_mos65xx_secondary
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/mos65xx_secondary.py"
+                        --strict --work-dir "${CMAKE_CURRENT_BINARY_DIR}/mos65xx-secondary-cases"
+                        --output "${CMAKE_CURRENT_BINARY_DIR}/mos65xx-secondary.json")
+                set_tests_properties(cdisasm_mos65xx_secondary PROPERTIES LABELS "mos65xx;differential" TIMEOUT 600)
+            endif()
+            if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+                add_executable(mos65xx_sweep tools/validation/mos65xx_sweep.c)
+                target_compile_features(mos65xx_sweep PRIVATE c_std_11)
+                target_link_libraries(mos65xx_sweep PRIVATE cdisasm)
+                find_program(CDISASM_MOS65XX_PYTHON NAMES python3 HINTS /usr/bin NO_DEFAULT_PATH)
+                set(CDISASM_MOS65XX_CAPSTONE_DIR "/home/hors/.cache/retro-work/tools/capstone-5.0.7"
+                    CACHE PATH "Pinned Capstone 5.0.7 shared library directory for MOS validation")
+                if(CDISASM_MOS65XX_PYTHON AND EXISTS "${CDISASM_MOS65XX_CAPSTONE_DIR}/libcapstone.so.5")
+                    add_test(NAME cdisasm_mos65xx_differential
+                        COMMAND "${CDISASM_MOS65XX_PYTHON}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/mos65xx_diff.py"
+                            --sweep $<TARGET_FILE:mos65xx_sweep> --strict
+                            --output "${CMAKE_CURRENT_BINARY_DIR}/mos65xx-differential.json")
+                    set_tests_properties(cdisasm_mos65xx_differential PROPERTIES LABELS "mos65xx;differential"
+                        ENVIRONMENT "LD_LIBRARY_PATH=${CDISASM_MOS65XX_CAPSTONE_DIR}" TIMEOUT 600)
+                    foreach(_mos_campaign IN ITEMS assembly undoc extensions)
+                        add_test(NAME cdisasm_mos65xx_${_mos_campaign}
+                            COMMAND "${CDISASM_MOS65XX_PYTHON}" -B
+                                "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/mos65xx_${_mos_campaign}.py" --strict
+                                --sweep $<TARGET_FILE:mos65xx_sweep>
+                                --work-dir "${CMAKE_CURRENT_BINARY_DIR}/mos65xx-${_mos_campaign}-raw"
+                                --output "${CMAKE_CURRENT_BINARY_DIR}/mos65xx-${_mos_campaign}.json")
+                        set_tests_properties(cdisasm_mos65xx_${_mos_campaign} PROPERTIES LABELS "mos65xx;differential;assembly"
+                            ENVIRONMENT "LD_LIBRARY_PATH=${CDISASM_MOS65XX_CAPSTONE_DIR}" TIMEOUT 1200)
+                    endforeach()
+                endif()
+            endif()
+        endif()
+    endif()
+endif()
+if(_cdisasm_has_tests AND BUILD_TESTING AND CDISASM_BUILD_PACKAGE_TESTS)
+    add_test(NAME cdisasm_mos65xx_package_matrix
+        COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR:PATH=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-DWORK_DIR:PATH=${CMAKE_CURRENT_BINARY_DIR}/mos65xx-package-tests"
+            "-DGENERATOR:STRING=${CMAKE_GENERATOR}" "-DPLATFORM:STRING=${CMAKE_GENERATOR_PLATFORM}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/test_mos65xx_package.cmake")
+    set_tests_properties(cdisasm_mos65xx_package_matrix PROPERTIES LABELS "mos65xx;package;install" RUN_SERIAL TRUE TIMEOUT 1200)
+endif()
+
 # SPU is a separate architecture; its development tools are not published.
 if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_SPU)
     add_executable(cdisasm_spu_tests tests/test_spu.c)
@@ -6676,6 +6952,18 @@ endif()
 if(USE_ARCH_SPU)
     list(APPEND _cdisasm_install_targets cdisasm_spu)
     list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_spu.h)
+endif()
+if(USE_ARCH_MOS65XX)
+    list(APPEND _cdisasm_install_targets cdisasm_mos65xx)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_mos65xx.h)
+endif()
+if(USE_ARCH_Z80)
+    list(APPEND _cdisasm_install_targets cdisasm_z80)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_z80.h)
+endif()
+if(USE_ARCH_M680X)
+    list(APPEND _cdisasm_install_targets cdisasm_m680x)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_m680x.h)
 endif()
 if(USE_ARCH_M68K)
     list(APPEND _cdisasm_install_targets cdisasm_m68k)

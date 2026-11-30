@@ -1,5 +1,47 @@
 # cdisasm changelog
 
+## 12.21.0 — 2026-11-29
+
+Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
+
+- Add 31 retro profiles across MOS65XX, Intel/Z80/SM83/eZ80 and M680X,
+  with 6,900 public forms and 21,855 profile/form/state tuples. Preserve
+  existing CPU/form identities and previously supported profile decoding.
+- R5 adds opt-in `6502-undoc` (`6510` encoding alias) and `z80-undoc`.
+  Their 105 NMOS and 1,076 Z80 additions are community-documented, not
+  manufacturer-documented, with named references and two independent oracle
+  lineages. Six Z80 ED cells and six repeated/ED-prefix chains remain excluded;
+  two indexed-CB candidate entries are covered dispatch transitions.
+- R6 adds `65ce02`, `huc6280`, enhanced `hd6309`, `ez80` and `ez80-adl`.
+  Support Z/base-page/word-relative forms, seven-byte block transfers,
+  enhanced Motorola registers/indexing/TFM and explicit eZ80 16/24-bit modes
+  with legal per-instruction width suffixes. HD6309 enhancements and HuC6280
+  non-one-hot TAM/TMA masks are community-documented, not manufacturer-documented.
+- Preserve explicit 65816/65802 E/M/X declarations, Intel or Zilog syntax on
+  8080/8085, fixed family byte order, relative-address rules, BRK signatures
+  (HuC6280 uses one byte), and exact opcode/postbyte selectors. Every encoder
+  candidate is verified through the public catalog and typed decode-back.
+- All 21,855 intended tuples have exact internal round trips: 393,194 byte
+  comparisons with zero gaps or mismatches. External evidence remains separate.
+  The earlier 9,703 documented tuples have 9,657 mnemonic witnesses plus 46
+  raw-directive/two-decoder witnesses; R6 adds 490 MOS and 436 HD6309 nominal
+  mnemonic witnesses. Its 4,598 distinct eZ80 mode/forms have 4,578 mnemonic
+  witnesses plus 20 raw-directive/two-decoder witnesses.
+- Raw-directive witnesses require retained mnemonic attempts, exact bytes
+  emitted by an independent assembler, and two independent decoder lineages
+  agreeing with the source and cdisasm on class, length and applicable operands.
+  They receive no mnemonic-assembly credit and cannot replace catalog coverage.
+- Retain explicit limits: 4510/45GS02, CPU12 factory TMP2/TMP3 controls and
+  HCS12X/XGATE are unsupported; nonzero ignored 65CE02 AUG payloads lack exact
+  external mnemonic witnesses; six HD6309 Capstone computed-PCR-target results
+  remain nonexact. eZ80 includes the qualified F91 instruction set and a finite
+  prefix grammar. Encoding checks make no execution, timing or peripheral claim.
+- Add installed family components, static/shared and disabled-backend package
+  checks, CXAsm processor/help integration and exact-byte CLI coverage. Runtime
+  has no manual or oracle dependency. Existing PPC/SPU qualifications remain;
+  retained PPC evidence is 43,891 exact, four equivalence-only and 62 unverified
+  pairs.
+
 ## 12.20.0 — 2026-11-28
 
 - Release exact MPC5777M `e200z425bn3` and `e200z710n3` profiles with

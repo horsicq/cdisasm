@@ -27,6 +27,15 @@
 #if USE_ARCH_SPU
 #include "cdisasm_spu.h"
 #endif
+#if USE_ARCH_MOS65XX
+#include "cdisasm_mos65xx.h"
+#endif
+#if USE_ARCH_Z80
+#include "cdisasm_z80.h"
+#endif
+#if USE_ARCH_M680X
+#include "cdisasm_m680x.h"
+#endif
 
 #if USE_ARCH_M68K
 #include "cdisasm_m68k.h"

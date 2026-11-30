@@ -1,5 +1,12 @@
 # SPU coverage — cdisasm 12.20.0 / xxasm 0.8.0
 
+This SPU evidence inventory is retained unchanged in unpublished cdisasm
+12.21.0 / xxasm 0.9.0. The R5/R6 retro additions cover 31 profiles in
+separate MOS65XX, Z80 and M680X backends; the current `README.md` describes
+their coverage and witness rules.
+Their raw-directive/two-decoder rule does not change the SPU evidence
+counts or qualifications below.
+
 SPU is a separate C11 architecture with its own CPU group `0x00060000` and
 public form, alias, profile and channel recipes. It consumes no PPC profile
 bits. Cell's PowerPC PPE remains in PPC. The manually transcribed inventory
