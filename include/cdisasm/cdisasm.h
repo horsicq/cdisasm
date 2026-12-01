@@ -36,6 +36,9 @@
 #if USE_ARCH_M680X
 #include "cdisasm_m680x.h"
 #endif
+#if USE_ARCH_EBPF
+#include "cdisasm_ebpf.h"
+#endif
 
 #if USE_ARCH_M68K
 #include "cdisasm_m68k.h"

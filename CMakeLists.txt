@@ -95,6 +95,27 @@ option(USE_ARCH_SPU "Build the separate SPU decoder" ON)
 option(USE_ARCH_MOS65XX "Build the MOS 6502/65C02/65C816 decoder" ON)
 option(USE_ARCH_Z80 "Build the Intel 8080/8085, Z80/Z180 and SM83 decoder" ON)
 option(USE_ARCH_M680X "Build the Motorola 6800/6805/6809/68HC11/CPU12 family decoder" ON)
+# Only the canonical Linux eBPF instruction core is needed, at build time.
+# Embedding the xxbyte library would also pull in xxfclib (a cdisasm user).
+if(NOT DEFINED CDISASM_XXBYTE_SOURCE_DIR)
+    set(CDISASM_XXBYTE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../xxbyte" CACHE PATH
+        "Path to xxbyte sources for the optional eBPF decoder")
+endif()
+set(_cdisasm_ebpf_default OFF)
+if(_cdisasm_is_top_level AND EXISTS "${CDISASM_XXBYTE_SOURCE_DIR}/src/xxbyte_ebpf_decode.inc")
+    set(_cdisasm_ebpf_default ON)
+endif()
+option(USE_ARCH_EBPF "Build the eBPF decoder from the xxbyte instruction core" ${_cdisasm_ebpf_default})
+unset(_cdisasm_ebpf_default)
+if(USE_ARCH_EBPF)
+    foreach(_ebpf_file IN ITEMS include/xxbyte/xxbyte_ebpf.h src/xxbyte_decode_fields.h src/xxbyte_ebpf_decode.inc src/xxbyte_ebpf_format.inc)
+        if(NOT EXISTS "${CDISASM_XXBYTE_SOURCE_DIR}/${_ebpf_file}")
+            message(FATAL_ERROR "USE_ARCH_EBPF requires the xxbyte instruction sources. "
+                "Set CDISASM_XXBYTE_SOURCE_DIR to the xxbyte checkout containing ${_ebpf_file}, or set USE_ARCH_EBPF=OFF.")
+        endif()
+    endforeach()
+    unset(_ebpf_file)
+endif()
 option(USE_DISASM_FORMAT "Build instruction formatting into cdisasm" ON)
 option(USE_EXTRA_OPCODES "Build extended opcode coverage into cdisasm" ON)
 option(USE_MIPS_ALLEGREX_UNVERIFIED "Build opt-in Allegrex source syntax with unknown physical effects" OFF)
@@ -166,6 +187,7 @@ foreach(_cdisasm_boolean IN ITEMS
         USE_ARCH_MOS65XX
         USE_ARCH_Z80
         USE_ARCH_M680X
+        USE_ARCH_EBPF
         USE_DISASM_FORMAT
         USE_EXTRA_OPCODES
         USE_MIPS_ALLEGREX_UNVERIFIED
@@ -190,7 +212,8 @@ if(CDISASM_NORMALIZED_USE_DISASM_FORMAT
             OR CDISASM_NORMALIZED_USE_ARCH_SPU
             OR CDISASM_NORMALIZED_USE_ARCH_MOS65XX
             OR CDISASM_NORMALIZED_USE_ARCH_Z80
-            OR CDISASM_NORMALIZED_USE_ARCH_M680X))
+            OR CDISASM_NORMALIZED_USE_ARCH_M680X
+            OR CDISASM_NORMALIZED_USE_ARCH_EBPF))
     set(CDISASM_EFFECTIVE_USE_DISASM_FORMAT ON)
 endif()
 
@@ -237,6 +260,7 @@ set(CDISASM_CONFIG_USE_ARCH_SPU ${CDISASM_NORMALIZED_USE_ARCH_SPU})
 set(CDISASM_CONFIG_USE_ARCH_MOS65XX ${CDISASM_NORMALIZED_USE_ARCH_MOS65XX})
 set(CDISASM_CONFIG_USE_ARCH_Z80 ${CDISASM_NORMALIZED_USE_ARCH_Z80})
 set(CDISASM_CONFIG_USE_ARCH_M680X ${CDISASM_NORMALIZED_USE_ARCH_M680X})
+set(CDISASM_CONFIG_USE_ARCH_EBPF ${CDISASM_NORMALIZED_USE_ARCH_EBPF})
 set(CDISASM_CONFIG_USE_DISASM_FORMAT
     ${CDISASM_EFFECTIVE_USE_DISASM_FORMAT})
 set(CDISASM_CONFIG_USE_EXTRA_OPCODES
@@ -255,6 +279,7 @@ unset(CDISASM_CONFIG_USE_ARCH_SPU)
 unset(CDISASM_CONFIG_USE_ARCH_MOS65XX)
 unset(CDISASM_CONFIG_USE_ARCH_Z80)
 unset(CDISASM_CONFIG_USE_ARCH_M680X)
+unset(CDISASM_CONFIG_USE_ARCH_EBPF)
 unset(CDISASM_CONFIG_USE_DISASM_FORMAT)
 unset(CDISASM_CONFIG_USE_EXTRA_OPCODES)
 unset(CDISASM_CONFIG_USE_MIPS_ALLEGREX_UNVERIFIED)
@@ -379,6 +404,9 @@ endif()
 if(USE_ARCH_M680X)
     list(APPEND _cdisasm_sources src/m680x/cdisasm_m680x.c)
 endif()
+if(USE_ARCH_EBPF)
+    list(APPEND _cdisasm_sources src/ebpf/cdisasm_ebpf.c src/ebpf/cdisasm_xxbyte.c)
+endif()
 if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
     if(USE_ARCH_PPC)
         list(APPEND _cdisasm_sources src/ppc/cdisasm_ppc_format.c)
@@ -421,6 +449,9 @@ add_library(cdisasm ${_cdisasm_library_type} ${_cdisasm_sources})
 unset(_cdisasm_library_type)
 unset(_cdisasm_sources)
 add_library(cdisasm::cdisasm ALIAS cdisasm)
+if(USE_ARCH_EBPF)
+    target_include_directories(cdisasm PRIVATE "${CDISASM_XXBYTE_SOURCE_DIR}/include" "${CDISASM_XXBYTE_SOURCE_DIR}/src")
+endif()
 cdisasm_configure_library(cdisasm)
 
 if(CDISASM_VERIFY_GENERATED)
@@ -622,6 +653,11 @@ if(USE_ARCH_M680X)
     add_library(cdisasm_m680x INTERFACE)
     add_library(cdisasm::cdisasm_m680x ALIAS cdisasm_m680x)
     target_link_libraries(cdisasm_m680x INTERFACE cdisasm)
+endif()
+if(USE_ARCH_EBPF)
+    add_library(cdisasm_ebpf INTERFACE)
+    add_library(cdisasm::cdisasm_ebpf ALIAS cdisasm_ebpf)
+    target_link_libraries(cdisasm_ebpf INTERFACE cdisasm)
 endif()
 
 if(USE_ARCH_M68K)
@@ -6425,6 +6461,14 @@ if(CDISASM_BUILD_FUZZERS)
     unset(_cdisasm_fuzz_link_sanitizers)
 endif()
 
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_EBPF)
+    add_executable(cdisasm_test_ebpf tests/test_ebpf.c)
+    target_compile_features(cdisasm_test_ebpf PRIVATE c_std_11)
+    target_link_libraries(cdisasm_test_ebpf PRIVATE cdisasm)
+    add_test(NAME cdisasm_test_ebpf COMMAND cdisasm_test_ebpf)
+    set_tests_properties(cdisasm_test_ebpf PROPERTIES LABELS "ebpf")
+endif()
+
 # M680X development checks remain active while retained MIPS verification is OFF.
 if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M680X)
     foreach(_m680x_test IN ITEMS test_m680x test_m680x_catalog)
@@ -6970,6 +7014,10 @@ endif()
 if(USE_ARCH_M680X)
     list(APPEND _cdisasm_install_targets cdisasm_m680x)
     list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_m680x.h)
+endif()
+if(USE_ARCH_EBPF)
+    list(APPEND _cdisasm_install_targets cdisasm_ebpf)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_ebpf.h)
 endif()
 if(USE_ARCH_M68K)
     list(APPEND _cdisasm_install_targets cdisasm_m68k)

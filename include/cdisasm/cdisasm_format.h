@@ -9,7 +9,7 @@
 
 #if !USE_DISASM_FORMAT
 #error "cdisasm formatting is disabled in this build"
-#elif !USE_ARCH_X86 && !USE_ARCH_ARM && !USE_ARCH_MIPS && !USE_ARCH_M68K && !USE_ARCH_PPC && !USE_ARCH_SPU && !USE_ARCH_MOS65XX && !USE_ARCH_Z80 && !USE_ARCH_M680X
+#elif !USE_ARCH_X86 && !USE_ARCH_ARM && !USE_ARCH_MIPS && !USE_ARCH_M68K && !USE_ARCH_PPC && !USE_ARCH_SPU && !USE_ARCH_MOS65XX && !USE_ARCH_Z80 && !USE_ARCH_M680X && !USE_ARCH_EBPF
 #error "cdisasm formatting requires an enabled architecture"
 #endif
 
@@ -44,6 +44,9 @@
 #endif
 #if USE_DISASM_FORMAT && USE_ARCH_M680X
 #include "cdisasm_m680x.h"
+#endif
+#if USE_DISASM_FORMAT && USE_ARCH_EBPF
+#include "cdisasm_ebpf.h"
 #endif
 
 /* Formatter exports are owned by the same cdisasm library as decoder exports. */

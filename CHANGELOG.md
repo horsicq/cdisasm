@@ -4,6 +4,8 @@
 
 Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
 
+- Add optional Linux eBPF disassembly, typed operands and text formatting for
+  little- and big-endian instruction streams. Select it with `USE_ARCH_EBPF`.
 - Add 29 retro profiles across MOS65XX, Intel/Z80/SM83/eZ80 and M680X,
   with 6,900 public forms and 21,855 profile/form/state tuples. Preserve
   existing CPU/form identities and previously supported profile decoding.
