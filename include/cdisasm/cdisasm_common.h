@@ -225,9 +225,8 @@ CDISASM_API cdisasm_status CDISASM_CALL cdisasm_cpu_decode_flag_mask(cdisasm_cpu
 /**
  * Decodes one instruction by dispatching on the architecture group in cpu_id.
  *
- * mode and instruction are architecture-specific. instruction must point to
- * the corresponding cdisasm_x86_instruction, cdisasm_arm_instruction,
- * cdisasm_mips_instruction, cdisasm_m68k_instruction or cdisasm_ppc_instruction.
+ * Use the mode and instruction structure accepted by the selected architecture's
+ * decode function (for example, cdisasm_x86_instruction for cdisasm_x86_decode).
  * An unknown or disabled architecture returns zero without
  * accessing or modifying the result buffer. The selected architecture decoder
  * validates every bitmap in flags without narrowing it. Passing NULL selects

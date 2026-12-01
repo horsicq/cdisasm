@@ -29,16 +29,18 @@ static const cdisasm_z80_profile *z_cpu(cdisasm_z80_cpu_id cpu) {
 static int z_ez80(cdisasm_z80_cpu_id cpu) {
   return cpu == CDISASM_Z80_CPU_EZ80 || cpu == CDISASM_Z80_CPU_EZ80_ADL;
 }
-static int z_context(cdisasm_z80_cpu_id cpu, uint32_t mode,
-                     const cdisasm_decode_flags *flags) {
+static const cdisasm_z80_profile *z_decode_profile(cdisasm_z80_cpu_id cpu,
+                                                   uint32_t mode,
+                                                   const cdisasm_decode_flags *flags) {
+  const cdisasm_z80_profile *profile = z_cpu(cpu);
   unsigned i;
-  if (!z_cpu(cpu) || (mode && mode != 16 && !(z_ez80(cpu) && mode == 24)))
-    return 0;
+  if (!profile || (mode && mode != 16 && !(z_ez80(cpu) && mode == 24)))
+    return NULL;
   if (flags)
     for (i = 0; i < CDISASM_DECODE_FLAGS_BITMAP_COUNT; ++i)
       if (flags->bitmap[i])
-        return 0;
-  return 1;
+        return NULL;
+  return profile;
 }
 const char *CDISASM_CALL cdisasm_z80_cpu_name(cdisasm_z80_cpu_id cpu) {
   const cdisasm_z80_profile *p = z_cpu(cpu);
@@ -82,39 +84,48 @@ cdisasm_status CDISASM_CALL cdisasm_z80_cpu_decode_flag_mask(
   if (!flags)
     return CDISASM_STATUS_INVALID_ARGUMENT;
   cdisasm_decode_flags_reset(flags);
-  return z_context(cpu, mode, NULL) ? CDISASM_STATUS_OK
-                                    : CDISASM_STATUS_INVALID_ARGUMENT;
+  return z_decode_profile(cpu, mode, NULL) ? CDISASM_STATUS_OK
+                                           : CDISASM_STATUS_INVALID_ARGUMENT;
+}
+static int z_form_matches_profile(const cdisasm_z80_form *form,
+                                  const cdisasm_z80_profile *profile,
+                                  uint32_t mode) {
+  return (form->profile_mask & profile->profile_mask) != 0 &&
+         (!form->mode || form->mode == (mode ? mode : profile->mode));
 }
 int CDISASM_CALL cdisasm_z80_form_available(const cdisasm_z80_form *f,
                                             cdisasm_z80_cpu_id cpu,
                                             uint32_t mode,
                                             const cdisasm_decode_flags *flags) {
-  const cdisasm_z80_profile *p = z_cpu(cpu);
-  return f && p && z_context(cpu, mode, flags) &&
-         (f->profile_mask & p->profile_mask) != 0 &&
-         (!f->mode || f->mode == (mode ? mode : p->mode));
+  const cdisasm_z80_profile *profile = z_decode_profile(cpu, mode, flags);
+  return f && profile && z_form_matches_profile(f, profile, mode);
+}
+static uint32_t z_encoded_length(const cdisasm_z80_form *form) {
+  return form->length <= CDISASM_Z80_MAX_LENGTH ? form->length : 0;
 }
 uint32_t CDISASM_CALL
 cdisasm_z80_form_length(const cdisasm_z80_form *f, cdisasm_z80_cpu_id cpu,
                         uint32_t mode, const cdisasm_decode_flags *flags) {
-  return cdisasm_z80_form_available(f, cpu, mode, flags) && f->length &&
-                 f->length <= CDISASM_Z80_MAX_LENGTH
-             ? f->length
-             : 0;
+  return cdisasm_z80_form_available(f, cpu, mode, flags) ? z_encoded_length(f) : 0;
 }
-int CDISASM_CALL cdisasm_z80_form_valid(const cdisasm_z80_form *f,
-                                        cdisasm_z80_cpu_id cpu, uint32_t mode,
-                                        const cdisasm_decode_flags *flags,
-                                        const uint8_t *code, size_t size) {
+static int z_form_matches_bytes(const cdisasm_z80_form *f,
+                                const uint8_t *code, size_t size) {
   unsigned i;
-  uint32_t n = cdisasm_z80_form_length(f, cpu, mode, flags);
-  if (!code || !n || size < n || f->opcode_count > 4)
+  uint32_t n = z_encoded_length(f);
+  if (!code || !n || size < n || f->opcode_count > sizeof(f->opcode_bytes))
     return 0;
   for (i = 0; i < f->opcode_count; ++i)
     if (f->opcode_offsets[i] >= n ||
         code[f->opcode_offsets[i]] != f->opcode_bytes[i])
       return 0;
   return 1;
+}
+int CDISASM_CALL cdisasm_z80_form_valid(const cdisasm_z80_form *f,
+                                        cdisasm_z80_cpu_id cpu, uint32_t mode,
+                                        const cdisasm_decode_flags *flags,
+                                        const uint8_t *code, size_t size) {
+  return cdisasm_z80_form_available(f, cpu, mode, flags) &&
+         z_form_matches_bytes(f, code, size);
 }
 uint32_t CDISASM_CALL cdisasm_z80_form_sample(uint32_t id,
                                               cdisasm_z80_cpu_id cpu,
@@ -155,9 +166,9 @@ uint32_t CDISASM_CALL cdisasm_z80_decode(cdisasm_z80_cpu_id cpu, uint32_t mode,
     return 0;
   memset(ins, 0, sizeof(*ins));
   ins->status = CDISASM_STATUS_INVALID_ARGUMENT;
-  if (!z_context(cpu, mode, flags) || (!code && size))
+  p = z_decode_profile(cpu, mode, flags);
+  if (!p || (!code && size))
     return 0;
-  p = z_cpu(cpu);
   mode = mode ? mode : p->mode;
   address_mask = mode == 24 ? UINT64_C(0xffffff) : UINT64_C(0xffff);
   if (address > address_mask) return 0;
@@ -202,8 +213,8 @@ uint32_t CDISASM_CALL cdisasm_z80_decode(cdisasm_z80_cpu_id cpu, uint32_t mode,
        i < z80_dispatch_offsets[slot + 1];
        ++i) {
     id = z80_dispatch_forms[i];
-    if (cdisasm_z80_form_available(&z80_forms[id], cpu, mode, flags) &&
-        z80_forms[id].width_prefix == width_prefix) {
+    if (z80_forms[id].width_prefix == width_prefix &&
+        z_form_matches_profile(&z80_forms[id], p, mode)) {
       f = &z80_forms[id];
       break;
     }
@@ -216,7 +227,7 @@ uint32_t CDISASM_CALL cdisasm_z80_decode(cdisasm_z80_cpu_id cpu, uint32_t mode,
   }
   if (size < f->length)
     goto truncated;
-  if (!cdisasm_z80_form_valid(f, cpu, mode, flags, code, size)) {
+  if (!z_form_matches_bytes(f, code, size)) {
     ins->status = CDISASM_STATUS_INVALID_INSTRUCTION;
     return 0;
   }

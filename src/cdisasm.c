@@ -42,40 +42,37 @@ cdisasm_status CDISASM_CALL cdisasm_cpu_decode_flag_mask(cdisasm_cpu_id cpu_id, 
 {
     (void)mode;
 
-    if (flags == NULL) {
-        return CDISASM_STATUS_INVALID_ARGUMENT;
-    }
-    cdisasm_decode_flags_reset(flags);
-
     switch (CDISASM_CPU_GROUP_OF(cpu_id)) {
 #if USE_ARCH_X86
-        case CDISASM_CPU_GROUP_X86: return cdisasm_x86_cpu_decode_flag_mask((cdisasm_x86_cpu_id)cpu_id, (cdisasm_x86_mode)mode, (cdisasm_x86_decode_flags *)flags);
+        case CDISASM_CPU_GROUP_X86: return cdisasm_x86_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
 #if USE_ARCH_ARM
-        case CDISASM_CPU_GROUP_ARM: return cdisasm_arm_cpu_decode_flag_mask((cdisasm_arm_cpu_id)cpu_id, (cdisasm_arm_mode)mode, (cdisasm_arm_decode_flags *)flags);
+        case CDISASM_CPU_GROUP_ARM: return cdisasm_arm_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
 #if USE_ARCH_MIPS
-        case CDISASM_CPU_GROUP_MIPS: return cdisasm_mips_cpu_decode_flag_mask((cdisasm_mips_cpu_id)cpu_id, (cdisasm_mips_mode)mode, (cdisasm_mips_decode_flags *)flags);
+        case CDISASM_CPU_GROUP_MIPS: return cdisasm_mips_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
 #if USE_ARCH_M68K
-        case CDISASM_CPU_GROUP_M68K: return cdisasm_m68k_cpu_decode_flag_mask((cdisasm_m68k_cpu_id)cpu_id, mode, flags);
+        case CDISASM_CPU_GROUP_M68K: return cdisasm_m68k_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
 #if USE_ARCH_PPC
-        case CDISASM_CPU_GROUP_PPC: return cdisasm_ppc_cpu_decode_flag_mask((cdisasm_ppc_cpu_id)cpu_id, mode, flags);
+        case CDISASM_CPU_GROUP_PPC: return cdisasm_ppc_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
 #if USE_ARCH_SPU
-        case CDISASM_CPU_GROUP_SPU: return cdisasm_spu_cpu_decode_flag_mask((cdisasm_spu_cpu_id)cpu_id, mode, flags);
+        case CDISASM_CPU_GROUP_SPU: return cdisasm_spu_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
 #if USE_ARCH_MOS65XX
-        case CDISASM_CPU_GROUP_MOS65XX: return cdisasm_mos65xx_cpu_decode_flag_mask((cdisasm_mos65xx_cpu_id)cpu_id, mode, flags);
+        case CDISASM_CPU_GROUP_MOS65XX: return cdisasm_mos65xx_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
 #if USE_ARCH_Z80
-        case CDISASM_CPU_GROUP_Z80: return cdisasm_z80_cpu_decode_flag_mask((cdisasm_z80_cpu_id)cpu_id, mode, flags);
+        case CDISASM_CPU_GROUP_Z80: return cdisasm_z80_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
 #if USE_ARCH_M680X
-        case CDISASM_CPU_GROUP_M680X: return cdisasm_m680x_cpu_decode_flag_mask((cdisasm_m680x_cpu_id)cpu_id, mode, flags);
+        case CDISASM_CPU_GROUP_M680X: return cdisasm_m680x_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
-        default: return CDISASM_STATUS_INVALID_ARGUMENT;
+        default:
+            cdisasm_decode_flags_reset(flags);
+            return CDISASM_STATUS_INVALID_ARGUMENT;
     }
 }
 
@@ -91,35 +88,31 @@ uint32_t CDISASM_CALL cdisasm_decode(cdisasm_cpu_id cpu_id, uint32_t mode, const
 
     switch (CDISASM_CPU_GROUP_OF(cpu_id)) {
 #if USE_ARCH_X86
-        case CDISASM_CPU_GROUP_X86:
-            return cdisasm_x86_decode((cdisasm_x86_cpu_id)cpu_id, (cdisasm_x86_mode)mode, code, code_size, address, flags, (cdisasm_x86_instruction *)instruction);
+        case CDISASM_CPU_GROUP_X86: return cdisasm_x86_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
 #if USE_ARCH_ARM
-        case CDISASM_CPU_GROUP_ARM:
-            return cdisasm_arm_decode((cdisasm_arm_cpu_id)cpu_id, (cdisasm_arm_mode)mode, code, code_size, address, flags, (cdisasm_arm_instruction *)instruction);
+        case CDISASM_CPU_GROUP_ARM: return cdisasm_arm_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
 #if USE_ARCH_MIPS
-        case CDISASM_CPU_GROUP_MIPS:
-            return cdisasm_mips_decode((cdisasm_mips_cpu_id)cpu_id, (cdisasm_mips_mode)mode, code, code_size, address, flags, (cdisasm_mips_instruction *)instruction);
+        case CDISASM_CPU_GROUP_MIPS: return cdisasm_mips_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
 #if USE_ARCH_M68K
-        case CDISASM_CPU_GROUP_M68K:
-            return cdisasm_m68k_decode((cdisasm_m68k_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_m68k_instruction *)instruction);
+        case CDISASM_CPU_GROUP_M68K: return cdisasm_m68k_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
 #if USE_ARCH_PPC
-        case CDISASM_CPU_GROUP_PPC: return cdisasm_ppc_decode((cdisasm_ppc_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_ppc_instruction *)instruction);
+        case CDISASM_CPU_GROUP_PPC: return cdisasm_ppc_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
 #if USE_ARCH_SPU
-        case CDISASM_CPU_GROUP_SPU: return cdisasm_spu_decode((cdisasm_spu_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_spu_instruction *)instruction);
+        case CDISASM_CPU_GROUP_SPU: return cdisasm_spu_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
 #if USE_ARCH_MOS65XX
-        case CDISASM_CPU_GROUP_MOS65XX: return cdisasm_mos65xx_decode((cdisasm_mos65xx_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_mos65xx_instruction *)instruction);
+        case CDISASM_CPU_GROUP_MOS65XX: return cdisasm_mos65xx_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
 #if USE_ARCH_Z80
-        case CDISASM_CPU_GROUP_Z80: return cdisasm_z80_decode((cdisasm_z80_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_z80_instruction *)instruction);
+        case CDISASM_CPU_GROUP_Z80: return cdisasm_z80_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
 #if USE_ARCH_M680X
-        case CDISASM_CPU_GROUP_M680X: return cdisasm_m680x_decode((cdisasm_m680x_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_m680x_instruction *)instruction);
+        case CDISASM_CPU_GROUP_M680X: return cdisasm_m680x_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
         default: return 0;
     }

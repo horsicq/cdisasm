@@ -20,6 +20,28 @@ typedef struct m68k_text {
     int prefix; /* %reg spelling */
 } m68k_text;
 
+static int m68k_begin(m68k_text *t, const cdisasm_m68k_instruction *instruction, uint32_t options, char *text, size_t capacity)
+{
+    if (!text || !capacity) return 0;
+    text[0] = 0;
+    if (!instruction || instruction->operand_count > CDISASM_M68K_MAX_OPERANDS) return 0;
+    t->out = text;
+    t->capacity = capacity;
+    t->length = 0;
+    t->ok = 1;
+    t->prefix = (options & CDISASM_M68K_FORMAT_REGISTER_PREFIX) != 0;
+    return 1;
+}
+
+static size_t m68k_finish(const m68k_text *t)
+{
+    if (!t->ok) {
+        t->out[0] = 0;
+        return 0;
+    }
+    return t->length;
+}
+
 static void m68k_put(m68k_text *t, const char *s)
 {
     size_t n = strlen(s);
@@ -450,19 +472,9 @@ static int m68k_attached(unsigned type)
 size_t CDISASM_CALL cdisasm_m68k_format_operand(const cdisasm_m68k_instruction *instruction, uint32_t index, uint32_t options, char *text, size_t capacity)
 {
     m68k_text t;
-    if (!instruction || !text || !capacity || index >= instruction->operand_count) return 0;
-    t.out = text;
-    t.capacity = capacity;
-    t.length = 0;
-    t.ok = 1;
-    t.prefix = (options & CDISASM_M68K_FORMAT_REGISTER_PREFIX) != 0;
-    text[0] = 0;
+    if (!m68k_begin(&t, instruction, options, text, capacity) || index >= instruction->operand_count) return 0;
     m68k_operand(&t, instruction, &instruction->operand[index]);
-    if (!t.ok) {
-        text[0] = 0;
-        return 0;
-    }
-    return t.length;
+    return m68k_finish(&t);
 }
 
 size_t CDISASM_CALL cdisasm_m68k_format(const cdisasm_m68k_instruction *instruction, uint32_t options, char *text, size_t capacity)
@@ -470,27 +482,17 @@ size_t CDISASM_CALL cdisasm_m68k_format(const cdisasm_m68k_instruction *instruct
     m68k_text t;
     const char *name;
     unsigned i;
-    if (!instruction || !text || !capacity || !instruction->length) return 0;
+    if (!m68k_begin(&t, instruction, options, text, capacity) || !instruction->length) return 0;
     name = cdisasm_m68k_name(instruction->name_id);
     if (!name) return 0;
-    t.out = text;
-    t.capacity = capacity;
-    t.length = 0;
-    t.ok = 1;
-    t.prefix = (options & CDISASM_M68K_FORMAT_REGISTER_PREFIX) != 0;
-    text[0] = 0;
     m68k_put(&t, name);
     if (instruction->suffix && instruction->size) {
         char suffix[3] = {'.', instruction->size, 0};
         m68k_put(&t, suffix);
     }
-    for (i = 0; i < instruction->operand_count; ++i) {
+    for (i = 0; i < instruction->operand_count && t.ok; ++i) {
         if (!m68k_attached(instruction->operand[i].type)) m68k_put(&t, i ? "," : " ");
         m68k_operand(&t, instruction, &instruction->operand[i]);
     }
-    if (!t.ok) {
-        text[0] = 0;
-        return 0;
-    }
-    return t.length;
+    return m68k_finish(&t);
 }

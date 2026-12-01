@@ -321,7 +321,8 @@ CDISASM_API const char *CDISASM_CALL cdisasm_m68k_cf_control_register_name(uint3
 
 /* Formatting (USE_DISASM_FORMAT). Motorola syntax: move.l (8,a0),d1;
  * CDISASM_M68K_FORMAT_REGISTER_PREFIX prints %d0 (GNU/LLVM spelling).
- * Returns the text length, 0 on failure. */
+ * Both formatters return the text length on success. On failure, including
+ * insufficient capacity, they return zero and empty the buffer if writable. */
 #define CDISASM_M68K_FORMAT_REGISTER_PREFIX 1u
 CDISASM_API size_t CDISASM_CALL cdisasm_m68k_format(const cdisasm_m68k_instruction *instruction, uint32_t options, char *text, size_t capacity);
 CDISASM_API size_t CDISASM_CALL cdisasm_m68k_format_operand(const cdisasm_m68k_instruction *instruction, uint32_t index, uint32_t options, char *text, size_t capacity);

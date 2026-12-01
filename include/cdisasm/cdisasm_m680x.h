@@ -179,6 +179,10 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_m680x_form_sample(
     uint32_t form_id, cdisasm_m680x_cpu_id cpu, uint32_t mode,
     const cdisasm_decode_flags *flags, uint8_t *code, size_t capacity);
 #define CDISASM_M680X_FORMAT_EXACT_ENCODING 1u
+/* Both formatters return the full text length excluding the terminator.
+ * A NULL buffer or zero capacity can be used to query the length. A shorter
+ * writable buffer receives a NUL-terminated prefix. On a formatting error,
+ * the return value is zero and a writable buffer receives an empty string. */
 CDISASM_API size_t CDISASM_CALL
 cdisasm_m680x_format(const cdisasm_m680x_instruction *instruction,
                      uint32_t options, char *text, size_t capacity);
