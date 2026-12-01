@@ -11,10 +11,7 @@ typedef cdisasm_cpu_id cdisasm_mos65xx_cpu_id;
 #define CDISASM_CPU_GROUP_MOS65XX UINT32_C(0x00070000)
 #endif
 #define CDISASM_MOS65XX_CPU_6502 (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(0))
-/* Compatibility profile with CDISASM_MOS65XX_DECODE_UNDOCUMENTED enabled
- * even when the caller supplies no flags. */
-#define CDISASM_MOS65XX_CPU_6502_UNDOC (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(1))
-#define CDISASM_MOS65XX_CPU_6510 CDISASM_MOS65XX_CPU_6502_UNDOC
+/* Ordinal 1 is retired. Enumerate profiles with cdisasm_mos65xx_profile_at. */
 #define CDISASM_MOS65XX_CPU_65C02 (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(2))
 #define CDISASM_MOS65XX_CPU_R65C02 (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(3))
 #define CDISASM_MOS65XX_CPU_W65C02S (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(4))
@@ -24,7 +21,7 @@ typedef cdisasm_cpu_id cdisasm_mos65xx_cpu_id;
  * (WDC Programming the65816,2007,pp44,55). */
 #define CDISASM_MOS65XX_CPU_65CE02 (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(7))
 #define CDISASM_MOS65XX_CPU_HUC6280 (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(8))
-#define CDISASM_MOS65XX_CPU_COUNT 9u
+#define CDISASM_MOS65XX_CPU_COUNT 8u
 #define CDISASM_MOS65XX_MODE_16 16u
 #define CDISASM_MOS65XX_MODE_24 24u
 #define CDISASM_MOS65XX_MODE_MASK_16 1u
@@ -95,6 +92,8 @@ typedef struct cdisasm_mos65xx_form_operand {
     uint8_t reg, index, indirect, pc_base;
     uint16_t flags, reserved;
 } cdisasm_mos65xx_form_operand;
+/* profile_mask describes CPU membership. Use cdisasm_mos65xx_form_available
+ * to include the active decode flags in an availability check. */
 typedef struct cdisasm_mos65xx_form {
     uint64_t profile_mask;
     uint32_t name_id, flags;

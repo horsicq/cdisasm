@@ -32,7 +32,7 @@ static uint64_t mos_decode_options(cdisasm_mos65xx_cpu_id cpu)
 {
     if (mos_wide(cpu))
         return CDISASM_MOS65XX_DECODE_NATIVE | CDISASM_MOS65XX_DECODE_M16 | CDISASM_MOS65XX_DECODE_X16;
-    if (cpu == CDISASM_MOS65XX_CPU_6502 || cpu == CDISASM_MOS65XX_CPU_6502_UNDOC)
+    if (cpu == CDISASM_MOS65XX_CPU_6502)
         return CDISASM_MOS65XX_DECODE_UNDOCUMENTED;
     return 0;
 }
@@ -45,7 +45,6 @@ static const cdisasm_mos65xx_profile *mos_decode_profile(cdisasm_mos65xx_cpu_id 
     if ((options & (CDISASM_MOS65XX_DECODE_M16 | CDISASM_MOS65XX_DECODE_X16)) &&
         !(options & CDISASM_MOS65XX_DECODE_NATIVE)) return NULL;
     if (flags) for (i=1;i<CDISASM_DECODE_FLAGS_BITMAP_COUNT;++i) if (flags->bitmap[i]) return NULL;
-    if (options & CDISASM_MOS65XX_DECODE_UNDOCUMENTED) cpu = CDISASM_MOS65XX_CPU_6502_UNDOC;
     p = mos_cpu(cpu);
     return p && (!mode || mode == p->mode) ? p : NULL;
 }
@@ -85,10 +84,15 @@ cdisasm_status CDISASM_CALL cdisasm_mos65xx_cpu_decode_flag_mask(cdisasm_mos65xx
     flags->bitmap[0]=mos_decode_options(cpu);
     return CDISASM_STATUS_OK;
 }
+static int mos_form_enabled(const cdisasm_mos65xx_form *form, const cdisasm_mos65xx_profile *profile, const cdisasm_decode_flags *flags)
+{
+    return (form->profile_mask & profile->profile_mask) &&
+           (!(form->flags & CDISASM_MOS65XX_FLAG_UNDOCUMENTED) || (flags && (flags->bitmap[0] & CDISASM_MOS65XX_DECODE_UNDOCUMENTED)));
+}
 int CDISASM_CALL cdisasm_mos65xx_form_available(const cdisasm_mos65xx_form *form, cdisasm_mos65xx_cpu_id cpu, uint32_t mode, const cdisasm_decode_flags *flags)
 {
     const cdisasm_mos65xx_profile *p=mos_decode_profile(cpu,mode,flags);
-    return form && p && (form->profile_mask&p->profile_mask)!=0;
+    return form && p && mos_form_enabled(form, p, flags);
 }
 uint32_t CDISASM_CALL cdisasm_mos65xx_operand_bytes(const cdisasm_mos65xx_form_operand *operand, cdisasm_mos65xx_cpu_id cpu, const cdisasm_decode_flags *flags)
 {
@@ -157,7 +161,7 @@ uint32_t CDISASM_CALL cdisasm_mos65xx_decode(cdisasm_mos65xx_cpu_id cpu, uint32_
     if (!code_size) { ins->status=CDISASM_STATUS_END_OF_INPUT;return 0; }
     for (i=mos65xx_dispatch_offsets[code[0]];i<mos65xx_dispatch_offsets[(unsigned)code[0]+1];++i) {
         id=mos65xx_dispatch_forms[i];
-        if (mos65xx_forms[id].profile_mask&p->profile_mask) { form=&mos65xx_forms[id];break; }
+        if (mos_form_enabled(&mos65xx_forms[id], p, flags)) { form=&mos65xx_forms[id];break; }
     }
     if (!form) { ins->status=CDISASM_STATUS_INVALID_INSTRUCTION;return 0; }
     length=cdisasm_mos65xx_form_length(form,cpu,mode,flags);

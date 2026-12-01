@@ -4,17 +4,18 @@
 
 Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
 
-- Add 31 retro profiles across MOS65XX, Intel/Z80/SM83/eZ80 and M680X,
+- Add 29 retro profiles across MOS65XX, Intel/Z80/SM83/eZ80 and M680X,
   with 6,900 public forms and 21,855 profile/form/state tuples. Preserve
   existing CPU/form identities and previously supported profile decoding.
-- R5 adds opt-in `6502-undoc` (`6510` encoding alias) and `z80-undoc`.
+- The base `6502` and `z80` profiles support optional undocumented opcodes.
   Their 105 NMOS and 1,076 Z80 additions are community-documented, not
   manufacturer-documented, with named references and two independent oracle
   lineages. Six Z80 ED cells and six repeated/ED-prefix chains remain excluded;
   two indexed-CB candidate entries are covered dispatch transitions.
-- The base `6502` and `z80` profiles now accept per-call undocumented-opcode
-  flags. The existing `6502-undoc`, `6510` and `z80-undoc` selections enable
-  the corresponding option implicitly.
+- Remove the `6502-undoc`, `6510` and `z80-undoc` selections. To migrate,
+  select `6502` or `z80` and set `CDISASM_MOS65XX_DECODE_UNDOCUMENTED` or
+  `CDISASM_Z80_DECODE_UNDOCUMENTED` for the decode call. Both retired CPU IDs
+  are reserved.
 - R6 adds `65ce02`, `huc6280`, enhanced `hd6309`, `ez80` and `ez80-adl`.
   Support Z/base-page/word-relative forms, seven-byte block transfers,
   enhanced Motorola registers/indexing/TFM and explicit eZ80 16/24-bit modes

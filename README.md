@@ -6,9 +6,8 @@ by CPU and instruction set.
 
 Unpublished version **12.21.0** includes the MOS65XX, Intel/Z80/SM83/eZ80 and
 Motorola/Hitachi 8/16-bit backends. R6 adds `65ce02`, `huc6280`, `hd6309`,
-`ez80` and `ez80-adl`. The opt-in `6502-undoc` (`6510` alias), `z80-undoc`
-and enhanced HD6309 instructions are community-documented, not
-manufacturer-documented. Public catalogs supply both decoding and xxasm
+`ez80` and `ez80-adl`. The optional NMOS 6502 and Z80 opcodes and the enhanced
+HD6309 instructions are community-documented. Public catalogs supply both decoding and xxasm
 encoding; runtime has no dependency on manuals or external oracles.
 The family sections below describe supported scope and exclusions.
 Existing PowerPC and SPU profiles are unchanged. Retained PPC evidence has
@@ -36,8 +35,7 @@ The common CMOS profile excludes vendor bit operations and WDC WAI/STP;
 Rockwell and WDC inventories remain distinct. The `6502` profile decodes
 documented opcodes by default. Set `CDISASM_MOS65XX_DECODE_UNDOCUMENTED` in
 `flags.bitmap[0]` to include all 105 community-documented NMOS opcodes,
-including JAM and unstable encodings. The `6502-undoc` profile and its `6510`
-alias enable these opcodes implicitly. 65CE02 adds Z/base-page/word-relative forms;
+including JAM and unstable encodings. 65CE02 adds Z/base-page/word-relative forms;
 HuC6280 adds mapper, port, test and seven-byte block-transfer instructions.
 4510 and 45GS02 remain separate, unsupported extensions.
 
@@ -85,14 +83,13 @@ These profiles use little-endian operands and data, with 16-bit logical
 addresses. The public catalog retains prefix pages and indexed-CB byte order. Documented profiles
 reject ignored/repeated DD/FD prefixes. Set `CDISASM_Z80_DECODE_UNDOCUMENTED`
 in `flags.bitmap[0]` on the `z80` profile to include its community-documented
-opcodes and single ignored DD/FD prefixes. The `z80-undoc` profile enables
-the same behavior implicitly. Repeated prefixes and DD/FD before ED remain
-outside its finite grammar. Truncated supported prefixes report `TRUNCATED`.
+opcodes and single ignored DD/FD prefixes. Repeated prefixes and DD/FD before
+ED remain outside its finite grammar. Truncated supported prefixes report `TRUNCATED`.
 Formatting defaults to Zilog syntax; `CDISASM_Z80_FORMAT_INTEL_MNEMONICS` is an
 explicit 8080/8085-only choice. `CDISASM_Z80_FORMAT_EXACT_ENCODING` preserves
 form selection for exact reassembly. SM83 STOP consumes its documented `10 00`.
-The `z80-undoc` profile is community-documented, not manufacturer-documented,
-using Young/Wilmans, "The Undocumented Z80 Documented" v0.93 (2012). It adds
+The optional Z80 opcodes follow Young/Wilmans, "The Undocumented Z80
+Documented" v0.93 (2012). The flag adds
 1,076 candidate cells with two independent oracle witnesses: index-register
 halves, SLL/SL1, indexed-CB copies and BIT aliases, flag-only IN, OUT (C),0,
 qualified ED mirrors/NOPs and single ignored prefixes. Of the 1,090 candidate
@@ -108,7 +105,7 @@ where UM0077 prohibits it. Repeated mode/index prefixes are outside the finite
 eZ80 grammar; the F91-specific transfers are not promised on earlier derivatives.
 All 3,150 earlier documented tuples are independently witnessed: 3,144 by
 mnemonic assembly and six ED63/ED6B tuples by raw-data assembly plus MAME/GNU decoding.
-The nine profiles contain 5,014 public forms: 1,832 earlier forms and 3,182
+The eight profiles contain 5,014 public forms: 1,832 earlier forms and 3,182
 eZ80 forms. The earlier 4,924 tuples plus 9,196 eZ80 profile/mode/form tuples
 all round-trip. Independent eZ80 validation covers 4,598 distinct mode/forms:
 4,578 exact mnemonic witnesses and 20 raw-data/two-decoder witnesses.
@@ -146,10 +143,10 @@ and oracle checks make no processor execution or timing claim.
 
 | Family | Profiles | Public forms | Profile/form/state tuples | Exact byte round trips |
 | --- | ---: | ---: | ---: | ---: |
-| MOS65XX | 9 | 516 | 4,101 | 57,414 |
-| Intel/Z80/SM83/eZ80 | 9 | 5,014 | 14,120 | 140,168 |
+| MOS65XX | 8 | 516 | 4,101 | 57,414 |
+| Intel/Z80/SM83/eZ80 | 8 | 5,014 | 14,120 | 140,168 |
 | M680X | 13 | 1,370 | 3,634 | 195,612 |
-| Total | 31 | 6,900 | 21,855 | 393,194 |
+| Total | 29 | 6,900 | 21,855 | 393,194 |
 
 The retained R6 audits sample every intended tuple and reach every form, with
 zero internal gaps or mismatches. Readable semantic round trips total 326,589
@@ -157,7 +154,7 @@ and are counted separately. External witnesses remain separate from these
 shared-catalog tests. The earlier 9,703 documented tuples retain 9,657
 mnemonic and 46 raw-data/two-decoder witnesses. R6 adds 490 MOS mnemonic
 witnesses, 436 HD6309 nominal mnemonic witnesses, and the distinct eZ80
-mode/form evidence above. The two earlier opt-in profiles add 1,181 community
+mode/form evidence above. The 6502 and Z80 flags add 1,181 community
 opcode cells. HD6309 additionally checks 5,888 control candidates: 4,445 legal
 and 1,443 invalid. Of the legal controls, 4,439 have exact two-lineage results;
 six retain a narrowly classified Capstone computed-target defect while both
