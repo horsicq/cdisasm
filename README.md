@@ -1,6 +1,6 @@
 # cdisasm
 
-A C11 disassembler for x86, ARM, MIPS, Motorola 68000, PowerPC, SPU, MOS 6502, Z80, Motorola 8/16-bit families, and Linux eBPF bytecode. It
+A C11 disassembler for x86, ARM, MIPS, Motorola 68000, PowerPC, SPU, MOS 6502, Z80, and Motorola 8/16-bit families. It
 returns structured instructions and can format them as text. Coverage varies
 by CPU and instruction set.
 
@@ -28,24 +28,9 @@ License: [MIT](LICENSE). See [additional notices](LICENSES/) for generated data.
 ### Selecting architectures
 
 Each decoder has a CMake switch named `USE_ARCH_<FAMILY>`. The family names
-are `X86`, `ARM`, `MIPS`, `M68K`, `PPC`, `SPU`, `MOS65XX`, `Z80`, `M680X`
-and `EBPF`. For example, `-DUSE_ARCH_ARM=OFF` omits ARM. Consumers linking
+are `X86`, `ARM`, `MIPS`, `M68K`, `PPC`, `SPU`, `MOS65XX`, `Z80` and `M680X`.
+For example, `-DUSE_ARCH_ARM=OFF` omits ARM. Consumers linking
 `cdisasm::cdisasm` can test the corresponding numeric macros in C or C++.
-
-### Linux eBPF
-
-`-DUSE_ARCH_EBPF=ON` builds the Linux eBPF decoder using the instruction
-sources in the adjacent `xxbyte` checkout. Set `CDISASM_XXBYTE_SOURCE_DIR`
-if that checkout is elsewhere. Standalone builds enable eBPF by default when
-those sources are present. Set `-DUSE_ARCH_EBPF=OFF` to omit the dependency.
-Installed consumers can request the `ebpf` CMake component.
-
-Use `CDISASM_EBPF_CPU_EBPF` with mode 64 (or 0 for the default). A raw
-instruction occupies 8 bytes, or 16 for a wide immediate. Addresses and
-branch targets are byte addresses. Decoding defaults to little endian. Set
-`CDISASM_EBPF_DECODE_BIG_ENDIAN` in `flags.bitmap[0]` for a big-endian
-stream. The typed API also exposes LLVM-style instruction formatting.
-See the [eBPF header](include/cdisasm/cdisasm_ebpf.h).
 
 ### MOS 6502 family
 

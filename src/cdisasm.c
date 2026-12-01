@@ -34,9 +34,6 @@ size_t CDISASM_CALL cdisasm_instruction_size(cdisasm_cpu_id cpu_id)
 #if USE_ARCH_M680X
         case CDISASM_CPU_GROUP_M680X: return sizeof(cdisasm_m680x_instruction);
 #endif
-#if USE_ARCH_EBPF
-        case CDISASM_CPU_GROUP_EBPF: return sizeof(cdisasm_ebpf_instruction);
-#endif
         default: return 0;
     }
 }
@@ -72,9 +69,6 @@ cdisasm_status CDISASM_CALL cdisasm_cpu_decode_flag_mask(cdisasm_cpu_id cpu_id, 
 #endif
 #if USE_ARCH_M680X
         case CDISASM_CPU_GROUP_M680X: return cdisasm_m680x_cpu_decode_flag_mask(cpu_id, mode, flags);
-#endif
-#if USE_ARCH_EBPF
-        case CDISASM_CPU_GROUP_EBPF: return cdisasm_ebpf_cpu_decode_flag_mask(cpu_id, mode, flags);
 #endif
         default:
             cdisasm_decode_flags_reset(flags);
@@ -119,9 +113,6 @@ uint32_t CDISASM_CALL cdisasm_decode(cdisasm_cpu_id cpu_id, uint32_t mode, const
 #endif
 #if USE_ARCH_M680X
         case CDISASM_CPU_GROUP_M680X: return cdisasm_m680x_decode(cpu_id, mode, code, code_size, address, flags, instruction);
-#endif
-#if USE_ARCH_EBPF
-        case CDISASM_CPU_GROUP_EBPF: return cdisasm_ebpf_decode(cpu_id, mode, code, code_size, address, flags, instruction);
 #endif
         default: return 0;
     }
