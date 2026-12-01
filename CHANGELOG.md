@@ -12,6 +12,9 @@ Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
   manufacturer-documented, with named references and two independent oracle
   lineages. Six Z80 ED cells and six repeated/ED-prefix chains remain excluded;
   two indexed-CB candidate entries are covered dispatch transitions.
+- The base `6502` and `z80` profiles now accept per-call undocumented-opcode
+  flags. The existing `6502-undoc`, `6510` and `z80-undoc` selections enable
+  the corresponding option implicitly.
 - R6 adds `65ce02`, `huc6280`, enhanced `hd6309`, `ez80` and `ez80-adl`.
   Support Z/base-page/word-relative forms, seven-byte block transfers,
   enhanced Motorola registers/indexing/TFM and explicit eZ80 16/24-bit modes

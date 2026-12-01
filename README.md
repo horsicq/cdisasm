@@ -33,10 +33,11 @@ License: [MIT](LICENSE). See [additional notices](LICENSES/) for generated data.
 forms in `cdisasm_mos65xx.h` supply both decoding and xxasm encoding. Profiles
 are documented `6502`, common `65c02`, `r65c02`, `w65c02s`, `65816`, `65802`, `65ce02` and `huc6280`.
 The common CMOS profile excludes vendor bit operations and WDC WAI/STP;
-Rockwell and WDC inventories remain distinct. The opt-in `6502-undoc` profile
-(`6510` alias) adds all 105 NMOS cells, including JAM and unstable encodings;
-it is community-documented, not manufacturer-documented. Documented profiles
-retain their original decoding. 65CE02 adds Z/base-page/word-relative forms;
+Rockwell and WDC inventories remain distinct. The `6502` profile decodes
+documented opcodes by default. Set `CDISASM_MOS65XX_DECODE_UNDOCUMENTED` in
+`flags.bitmap[0]` to include all 105 community-documented NMOS opcodes,
+including JAM and unstable encodings. The `6502-undoc` profile and its `6510`
+alias enable these opcodes implicitly. 65CE02 adds Z/base-page/word-relative forms;
 HuC6280 adds mapper, port, test and seven-byte block-transfer instructions.
 4510 and 45GS02 remain separate, unsupported extensions.
 
@@ -82,8 +83,10 @@ The Z80-family backend (`USE_ARCH_Z80`) provides separate documented Z80,
 Intel 8080/8085, Z180, Hitachi HD64180 and Sharp SM83 (Game Boy) profiles.
 These profiles use little-endian operands and data, with 16-bit logical
 addresses. The public catalog retains prefix pages and indexed-CB byte order. Documented profiles
-reject ignored/repeated DD/FD prefixes. The opt-in `z80-undoc` profile accepts
-single ignored DD/FD prefixes; repeated prefixes and DD/FD before ED remain
+reject ignored/repeated DD/FD prefixes. Set `CDISASM_Z80_DECODE_UNDOCUMENTED`
+in `flags.bitmap[0]` on the `z80` profile to include its community-documented
+opcodes and single ignored DD/FD prefixes. The `z80-undoc` profile enables
+the same behavior implicitly. Repeated prefixes and DD/FD before ED remain
 outside its finite grammar. Truncated supported prefixes report `TRUNCATED`.
 Formatting defaults to Zilog syntax; `CDISASM_Z80_FORMAT_INTEL_MNEMONICS` is an
 explicit 8080/8085-only choice. `CDISASM_Z80_FORMAT_EXACT_ENCODING` preserves

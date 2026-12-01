@@ -29,18 +29,26 @@ static const cdisasm_z80_profile *z_cpu(cdisasm_z80_cpu_id cpu) {
 static int z_ez80(cdisasm_z80_cpu_id cpu) {
   return cpu == CDISASM_Z80_CPU_EZ80 || cpu == CDISASM_Z80_CPU_EZ80_ADL;
 }
+static uint64_t z_supported_flags(cdisasm_z80_cpu_id cpu) {
+  return cpu == CDISASM_Z80_CPU_Z80 || cpu == CDISASM_Z80_CPU_Z80_UNDOC
+             ? CDISASM_Z80_DECODE_UNDOCUMENTED : 0;
+}
 static const cdisasm_z80_profile *z_decode_profile(cdisasm_z80_cpu_id cpu,
                                                    uint32_t mode,
                                                    const cdisasm_decode_flags *flags) {
-  const cdisasm_z80_profile *profile = z_cpu(cpu);
   unsigned i;
-  if (!profile || (mode && mode != 16 && !(z_ez80(cpu) && mode == 24)))
+  if (mode && mode != 16 && !(z_ez80(cpu) && mode == 24))
     return NULL;
-  if (flags)
-    for (i = 0; i < CDISASM_DECODE_FLAGS_BITMAP_COUNT; ++i)
+  if (flags) {
+    if (flags->bitmap[0] & ~z_supported_flags(cpu))
+      return NULL;
+    for (i = 1; i < CDISASM_DECODE_FLAGS_BITMAP_COUNT; ++i)
       if (flags->bitmap[i])
         return NULL;
-  return profile;
+    if (flags->bitmap[0] & CDISASM_Z80_DECODE_UNDOCUMENTED)
+      cpu = CDISASM_Z80_CPU_Z80_UNDOC;
+  }
+  return z_cpu(cpu);
 }
 const char *CDISASM_CALL cdisasm_z80_cpu_name(cdisasm_z80_cpu_id cpu) {
   const cdisasm_z80_profile *p = z_cpu(cpu);
@@ -84,8 +92,10 @@ cdisasm_status CDISASM_CALL cdisasm_z80_cpu_decode_flag_mask(
   if (!flags)
     return CDISASM_STATUS_INVALID_ARGUMENT;
   cdisasm_decode_flags_reset(flags);
-  return z_decode_profile(cpu, mode, NULL) ? CDISASM_STATUS_OK
-                                           : CDISASM_STATUS_INVALID_ARGUMENT;
+  if (!z_decode_profile(cpu, mode, NULL))
+    return CDISASM_STATUS_INVALID_ARGUMENT;
+  flags->bitmap[0] = z_supported_flags(cpu);
+  return CDISASM_STATUS_OK;
 }
 static int z_form_matches_profile(const cdisasm_z80_form *form,
                                   const cdisasm_z80_profile *profile,
@@ -173,6 +183,7 @@ uint32_t CDISASM_CALL cdisasm_z80_decode(cdisasm_z80_cpu_id cpu, uint32_t mode,
   address_mask = mode == 24 ? UINT64_C(0xffffff) : UINT64_C(0xffff);
   if (address > address_mask) return 0;
   ins->cpu_id = cpu;
+  ins->state = flags ? flags->bitmap[0] : 0;
   ins->mode = mode;
   ins->address = address;
   if (!size) {
@@ -220,7 +231,7 @@ uint32_t CDISASM_CALL cdisasm_z80_decode(cdisasm_z80_cpu_id cpu, uint32_t mode,
     }
   }
   if (!f) {
-    ins->status = (width_prefix || page >= 3 || (cpu == CDISASM_Z80_CPU_Z80_UNDOC && page == 2) || (page == 1 && op >= 0x30 && op <= 0x37 && z80))
+    ins->status = (width_prefix || page >= 3 || (p->cpu_id == CDISASM_Z80_CPU_Z80_UNDOC && page == 2) || (page == 1 && op >= 0x30 && op <= 0x37 && z80))
                       ? CDISASM_STATUS_UNSUPPORTED_INSTRUCTION
                       : CDISASM_STATUS_INVALID_INSTRUCTION;
     return 0;

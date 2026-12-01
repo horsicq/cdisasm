@@ -28,17 +28,26 @@ static int mos_wide(cdisasm_mos65xx_cpu_id cpu)
 {
     return cpu==CDISASM_MOS65XX_CPU_65816 || cpu==CDISASM_MOS65XX_CPU_65802;
 }
-static int mos_context(cdisasm_mos65xx_cpu_id cpu, uint32_t mode, const cdisasm_decode_flags *flags)
+static uint64_t mos_decode_options(cdisasm_mos65xx_cpu_id cpu)
 {
-    const cdisasm_mos65xx_profile *p=mos_cpu(cpu);
-    uint64_t state=flags?flags->bitmap[0]:0;
+    if (mos_wide(cpu))
+        return CDISASM_MOS65XX_DECODE_NATIVE | CDISASM_MOS65XX_DECODE_M16 | CDISASM_MOS65XX_DECODE_X16;
+    if (cpu == CDISASM_MOS65XX_CPU_6502 || cpu == CDISASM_MOS65XX_CPU_6502_UNDOC)
+        return CDISASM_MOS65XX_DECODE_UNDOCUMENTED;
+    return 0;
+}
+static const cdisasm_mos65xx_profile *mos_decode_profile(cdisasm_mos65xx_cpu_id cpu, uint32_t mode, const cdisasm_decode_flags *flags)
+{
+    const uint64_t options = flags ? flags->bitmap[0] : 0;
+    const cdisasm_mos65xx_profile *p;
     unsigned i;
-    if (!p || (mode && mode!=p->mode)) return 0;
-    if (state & ~UINT64_C(7)) return 0;
-    if (state && !mos_wide(cpu)) return 0;
-    if ((state&6) && !(state&1)) return 0;
-    if (flags) for (i=1;i<CDISASM_DECODE_FLAGS_BITMAP_COUNT;++i) if (flags->bitmap[i]) return 0;
-    return 1;
+    if (options & ~mos_decode_options(cpu)) return NULL;
+    if ((options & (CDISASM_MOS65XX_DECODE_M16 | CDISASM_MOS65XX_DECODE_X16)) &&
+        !(options & CDISASM_MOS65XX_DECODE_NATIVE)) return NULL;
+    if (flags) for (i=1;i<CDISASM_DECODE_FLAGS_BITMAP_COUNT;++i) if (flags->bitmap[i]) return NULL;
+    if (options & CDISASM_MOS65XX_DECODE_UNDOCUMENTED) cpu = CDISASM_MOS65XX_CPU_6502_UNDOC;
+    p = mos_cpu(cpu);
+    return p && (!mode || mode == p->mode) ? p : NULL;
 }
 const char *CDISASM_CALL cdisasm_mos65xx_cpu_name(cdisasm_mos65xx_cpu_id cpu)
 {
@@ -73,18 +82,18 @@ cdisasm_status CDISASM_CALL cdisasm_mos65xx_cpu_decode_flag_mask(cdisasm_mos65xx
     if (!flags) return CDISASM_STATUS_INVALID_ARGUMENT;
     cdisasm_decode_flags_reset(flags);
     if (!p || (mode && mode!=p->mode)) return CDISASM_STATUS_INVALID_ARGUMENT;
-    flags->bitmap[0]=mos_wide(cpu)?UINT64_C(7):0;
+    flags->bitmap[0]=mos_decode_options(cpu);
     return CDISASM_STATUS_OK;
 }
 int CDISASM_CALL cdisasm_mos65xx_form_available(const cdisasm_mos65xx_form *form, cdisasm_mos65xx_cpu_id cpu, uint32_t mode, const cdisasm_decode_flags *flags)
 {
-    const cdisasm_mos65xx_profile *p=mos_cpu(cpu);
-    return form && p && mos_context(cpu,mode,flags) && (form->profile_mask&p->profile_mask)!=0;
+    const cdisasm_mos65xx_profile *p=mos_decode_profile(cpu,mode,flags);
+    return form && p && (form->profile_mask&p->profile_mask)!=0;
 }
 uint32_t CDISASM_CALL cdisasm_mos65xx_operand_bytes(const cdisasm_mos65xx_form_operand *operand, cdisasm_mos65xx_cpu_id cpu, const cdisasm_decode_flags *flags)
 {
     uint64_t state=flags?flags->bitmap[0]:0;
-    if (!operand || !mos_context(cpu,0,flags) || operand->bytes>3 || operand->width_state>CDISASM_MOS65XX_WIDTH_X) return 0;
+    if (!operand || !mos_decode_profile(cpu,0,flags) || operand->bytes>3 || operand->width_state>CDISASM_MOS65XX_WIDTH_X) return 0;
     if (mos_wide(cpu) && ((operand->width_state==CDISASM_MOS65XX_WIDTH_M && (state&CDISASM_MOS65XX_DECODE_M16)) ||
         (operand->width_state==CDISASM_MOS65XX_WIDTH_X && (state&CDISASM_MOS65XX_DECODE_X16)))) return operand->bytes+1u;
     return operand->bytes;
@@ -137,8 +146,9 @@ uint32_t CDISASM_CALL cdisasm_mos65xx_decode(cdisasm_mos65xx_cpu_id cpu, uint32_
     uint64_t bank;
     if (!ins) return 0;
     memset(ins,0,sizeof(*ins));ins->status=CDISASM_STATUS_INVALID_ARGUMENT;
-    if (!mos_context(cpu,mode,flags) || (!code && code_size)) return 0;
-    p=mos_cpu(cpu);mode=p->mode;
+    p=mos_decode_profile(cpu,mode,flags);
+    if (!p || (!code && code_size)) return 0;
+    mode=p->mode;
     if (address>(mode==24?UINT64_C(0xffffff):UINT64_C(0xffff))) return 0;
     ins->cpu_id=cpu;ins->mode=mode;ins->address=address;ins->state=flags?flags->bitmap[0]:0;
     ins->e=(ins->state&CDISASM_MOS65XX_DECODE_NATIVE)?0:1;

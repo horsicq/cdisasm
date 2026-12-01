@@ -11,7 +11,8 @@ typedef cdisasm_cpu_id cdisasm_mos65xx_cpu_id;
 #define CDISASM_CPU_GROUP_MOS65XX UINT32_C(0x00070000)
 #endif
 #define CDISASM_MOS65XX_CPU_6502 (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(0))
-/* Opt-in community-documented, not manufacturer-documented. */
+/* Compatibility profile with CDISASM_MOS65XX_DECODE_UNDOCUMENTED enabled
+ * even when the caller supplies no flags. */
 #define CDISASM_MOS65XX_CPU_6502_UNDOC (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(1))
 #define CDISASM_MOS65XX_CPU_6510 CDISASM_MOS65XX_CPU_6502_UNDOC
 #define CDISASM_MOS65XX_CPU_65C02 (CDISASM_CPU_GROUP_MOS65XX | UINT32_C(2))
@@ -31,6 +32,9 @@ typedef cdisasm_cpu_id cdisasm_mos65xx_cpu_id;
 #define CDISASM_MOS65XX_DECODE_NATIVE UINT64_C(1)
 #define CDISASM_MOS65XX_DECODE_M16 UINT64_C(2)
 #define CDISASM_MOS65XX_DECODE_X16 UINT64_C(4)
+/* Include community-documented NMOS opcodes on the 6502. A decoded
+ * undocumented form carries CDISASM_MOS65XX_FLAG_UNDOCUMENTED. */
+#define CDISASM_MOS65XX_DECODE_UNDOCUMENTED UINT64_C(8)
 #define CDISASM_MOS65XX_MAX_OPERANDS 8u
 #define CDISASM_MOS65XX_MAX_LENGTH 16u
 #define CDISASM_MOS65XX_REG_NONE 0u

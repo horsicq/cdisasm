@@ -10,7 +10,7 @@ extern "C" {
 #endif
 typedef cdisasm_cpu_id cdisasm_z80_cpu_id;
 #define CDISASM_Z80_CPU_Z80 (CDISASM_CPU_GROUP_Z80 | 0u)
-/* Explicit opt-in: community-documented, not manufacturer-documented. */
+/* Compatibility profile with CDISASM_Z80_DECODE_UNDOCUMENTED enabled. */
 #define CDISASM_Z80_CPU_Z80_UNDOC (CDISASM_CPU_GROUP_Z80 | 1u)
 #define CDISASM_Z80_CPU_8080 (CDISASM_CPU_GROUP_Z80 | 2u)
 #define CDISASM_Z80_CPU_8085 (CDISASM_CPU_GROUP_Z80 | 3u)
@@ -20,6 +20,8 @@ typedef cdisasm_cpu_id cdisasm_z80_cpu_id;
 #define CDISASM_Z80_CPU_EZ80 (CDISASM_CPU_GROUP_Z80 | 7u)
 #define CDISASM_Z80_CPU_EZ80_ADL (CDISASM_CPU_GROUP_Z80 | 8u)
 #define CDISASM_Z80_CPU_COUNT 9u
+/* Word 0: enable community-documented opcodes on the original Z80. */
+#define CDISASM_Z80_DECODE_UNDOCUMENTED UINT64_C(1)
 #define CDISASM_Z80_MODE_16 16u
 #define CDISASM_Z80_MODE_MASK_16 1u
 #define CDISASM_Z80_MODE_24 24u
@@ -149,11 +151,15 @@ CDISASM_API const cdisasm_z80_profile *CDISASM_CALL
 cdisasm_z80_profile_at(uint32_t index);
 CDISASM_API cdisasm_status CDISASM_CALL cdisasm_z80_cpu_decode_flag_mask(
     cdisasm_z80_cpu_id cpu, uint32_t mode, cdisasm_decode_flags *flags);
-/* All eight flag words must be zero. eZ80 accepts mode0/16/24; mode0 uses
+/* The base Z80 accepts CDISASM_Z80_DECODE_UNDOCUMENTED in flag word 0.
+ * Z80_UNDOC implies the option even with NULL or zero flags. Other CPUs
+ * accept only zero flags. The result retains the caller's CPU ID and
+ * stores the explicit word 0 flags in state, so both can be reused.
+ * eZ80 accepts mode0/16/24; mode0 uses
  * the selected profile default. Addresses must fit the selected mode. Other
  * profiles accept only mode0/16 and addresses0..65535
- * are accepted. The opt-in profile admits one ignored DD/FD prefix before an
- * unprefixed instruction; documented profiles exclude it. Repeated/continuation
+ * are accepted. Undocumented decoding admits one ignored DD/FD prefix before
+ * an unprefixed instruction. Repeated/continuation
  * DD/FD chains remain UNSUPPORTED. eZ80 admits one source-qualified mode
  * prefix40/49/52/5B before the traditional prefix, never repeated chains;
  * form.mode is0 for mode-independent forms,16/24 otherwise; width_prefix
