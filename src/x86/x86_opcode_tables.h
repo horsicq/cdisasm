@@ -2502,7 +2502,7 @@ static const x86_opcode_descriptor x86_0f_map[] = {
     X86_OPCODE_DESCRIPTOR(CDISASM_X86_NAME_NONE, X86_DECODE_FORM_UNSUPPORTED, 0, CDISASM_GROUP_NONE),                                                          /* 3C */
     X86_OPCODE_DESCRIPTOR(CDISASM_X86_NAME_NONE, X86_DECODE_FORM_UNSUPPORTED, 0, CDISASM_GROUP_NONE),                                                          /* 3D */
     X86_OPCODE_DESCRIPTOR(CDISASM_X86_NAME_NONE, X86_DECODE_FORM_UNSUPPORTED, 0, CDISASM_GROUP_NONE),                                                          /* 3E */
-    X86_OPCODE_DESCRIPTOR(CDISASM_X86_NAME_NONE, X86_DECODE_FORM_UNSUPPORTED, 0, CDISASM_GROUP_NONE),                                                          /* 3F */
+    X86_OPCODE_DESCRIPTOR(CDISASM_X86_NAME_NONE, X86_DECODE_FORM_INVALID, 0, CDISASM_GROUP_NONE),                                                              /* 3F: reserved */
     X86_OPCODE_DESCRIPTOR(CDISASM_X86_NAME_CMOVO, X86_DECODE_FORM_CMOVCC, 0, CDISASM_GROUP_CONDITIONAL),                                                       /* 40 */
     X86_OPCODE_DESCRIPTOR(CDISASM_X86_NAME_CMOVNO, X86_DECODE_FORM_CMOVCC, 1, CDISASM_GROUP_CONDITIONAL),                                                      /* 41 */
     X86_OPCODE_DESCRIPTOR(CDISASM_X86_NAME_CMOVB, X86_DECODE_FORM_CMOVCC, 2, CDISASM_GROUP_CONDITIONAL),                                                       /* 42 */
