@@ -16833,12 +16833,9 @@ static int decode_two_byte(x86_decoder *decoder)
             return decode_jcc(decoder, descriptor->argument, decoder->mode == CDISASM_MODE_64 ? 32u : decoder->operand_bits);
         case X86_DECODE_FORM_SETCC: return decode_setcc(decoder, descriptor->argument);
         case X86_DECODE_FORM_BSWAP:
-            bits = decoder->mode == CDISASM_MODE_64 && (decoder->rex & 8u) != 0 ? 64u : 32u;
-            if (decoder->operand_override && bits == 32) {
-                /* The result is architecturally undefined, but this encoding
-                 * executes on real x86 CPUs and must remain decodable. */
-                bits = 16u;
-            }
+            /* The 16-bit result is architecturally undefined, but the encoding
+             * executes on real x86 CPUs and must remain decodable. */
+            bits = decoder->operand_bits;
             decoder->name_id = descriptor->name_id;
             return add_register_operand(decoder, descriptor->argument + ((decoder->rex & 1u) ? 8u : 0u), bits);
         case X86_DECODE_FORM_VMX_READ_WRITE: return decode_vmx_read_write(decoder, opcode);
