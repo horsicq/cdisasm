@@ -95,6 +95,7 @@ option(USE_ARCH_SPU "Build the separate SPU decoder" ON)
 option(USE_ARCH_MOS65XX "Build the MOS 6502/65C02/65C816 decoder" ON)
 option(USE_ARCH_Z80 "Build the Intel 8080/8085, Z80/Z180 and SM83 decoder" ON)
 option(USE_ARCH_M680X "Build the Motorola 6800/6805/6809/68HC11/CPU12 family decoder" ON)
+option(USE_ARCH_IA64 "Build the Intel Itanium IA-64 decoder" ON)
 option(USE_DISASM_FORMAT "Build instruction formatting into cdisasm" ON)
 option(USE_EXTRA_OPCODES "Build extended opcode coverage into cdisasm" ON)
 option(USE_MIPS_ALLEGREX_UNVERIFIED "Build opt-in Allegrex source syntax with unknown physical effects" OFF)
@@ -166,6 +167,7 @@ foreach(_cdisasm_boolean IN ITEMS
         USE_ARCH_MOS65XX
         USE_ARCH_Z80
         USE_ARCH_M680X
+        USE_ARCH_IA64
         USE_DISASM_FORMAT
         USE_EXTRA_OPCODES
         USE_MIPS_ALLEGREX_UNVERIFIED
@@ -190,7 +192,8 @@ if(CDISASM_NORMALIZED_USE_DISASM_FORMAT
             OR CDISASM_NORMALIZED_USE_ARCH_SPU
             OR CDISASM_NORMALIZED_USE_ARCH_MOS65XX
             OR CDISASM_NORMALIZED_USE_ARCH_Z80
-            OR CDISASM_NORMALIZED_USE_ARCH_M680X))
+            OR CDISASM_NORMALIZED_USE_ARCH_M680X
+            OR CDISASM_NORMALIZED_USE_ARCH_IA64))
     set(CDISASM_EFFECTIVE_USE_DISASM_FORMAT ON)
 endif()
 
@@ -237,6 +240,7 @@ set(CDISASM_CONFIG_USE_ARCH_SPU ${CDISASM_NORMALIZED_USE_ARCH_SPU})
 set(CDISASM_CONFIG_USE_ARCH_MOS65XX ${CDISASM_NORMALIZED_USE_ARCH_MOS65XX})
 set(CDISASM_CONFIG_USE_ARCH_Z80 ${CDISASM_NORMALIZED_USE_ARCH_Z80})
 set(CDISASM_CONFIG_USE_ARCH_M680X ${CDISASM_NORMALIZED_USE_ARCH_M680X})
+set(CDISASM_CONFIG_USE_ARCH_IA64 ${CDISASM_NORMALIZED_USE_ARCH_IA64})
 set(CDISASM_CONFIG_USE_DISASM_FORMAT
     ${CDISASM_EFFECTIVE_USE_DISASM_FORMAT})
 set(CDISASM_CONFIG_USE_EXTRA_OPCODES
@@ -255,6 +259,7 @@ unset(CDISASM_CONFIG_USE_ARCH_SPU)
 unset(CDISASM_CONFIG_USE_ARCH_MOS65XX)
 unset(CDISASM_CONFIG_USE_ARCH_Z80)
 unset(CDISASM_CONFIG_USE_ARCH_M680X)
+unset(CDISASM_CONFIG_USE_ARCH_IA64)
 unset(CDISASM_CONFIG_USE_DISASM_FORMAT)
 unset(CDISASM_CONFIG_USE_EXTRA_OPCODES)
 unset(CDISASM_CONFIG_USE_MIPS_ALLEGREX_UNVERIFIED)
@@ -379,6 +384,9 @@ endif()
 if(USE_ARCH_M680X)
     list(APPEND _cdisasm_sources src/m680x/cdisasm_m680x.c)
 endif()
+if(USE_ARCH_IA64)
+    list(APPEND _cdisasm_sources src/ia64/cdisasm_ia64.c)
+endif()
 if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
     if(USE_ARCH_PPC)
         list(APPEND _cdisasm_sources src/ppc/cdisasm_ppc_format.c)
@@ -394,6 +402,9 @@ if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
     endif()
     if(USE_ARCH_M680X)
         list(APPEND _cdisasm_sources src/m680x/cdisasm_m680x_format.c)
+    endif()
+    if(USE_ARCH_IA64)
+        list(APPEND _cdisasm_sources src/ia64/cdisasm_ia64_format.c)
     endif()
     if(USE_ARCH_M68K)
         list(APPEND _cdisasm_sources src/m68k/cdisasm_m68k_format.c)
@@ -552,6 +563,13 @@ if(CDISASM_VERIFY_GENERATED)
             COMMENT "Checking the generated M680X descriptor tables"
             VERBATIM)
     endif()
+    if(USE_ARCH_IA64)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py" --check
+            COMMENT "Checking the generated IA64 descriptor tables"
+            VERBATIM)
+    endif()
 
     if(USE_ARCH_M68K)
         add_custom_command(TARGET cdisasm_check_generated POST_BUILD
@@ -622,6 +640,11 @@ if(USE_ARCH_M680X)
     add_library(cdisasm_m680x INTERFACE)
     add_library(cdisasm::cdisasm_m680x ALIAS cdisasm_m680x)
     target_link_libraries(cdisasm_m680x INTERFACE cdisasm)
+endif()
+if(USE_ARCH_IA64)
+    add_library(cdisasm_ia64 INTERFACE)
+    add_library(cdisasm::cdisasm_ia64 ALIAS cdisasm_ia64)
+    target_link_libraries(cdisasm_ia64 INTERFACE cdisasm)
 endif()
 
 if(USE_ARCH_M68K)
@@ -6971,6 +6994,10 @@ if(USE_ARCH_M680X)
     list(APPEND _cdisasm_install_targets cdisasm_m680x)
     list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_m680x.h)
 endif()
+if(USE_ARCH_IA64)
+    list(APPEND _cdisasm_install_targets cdisasm_ia64)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_ia64.h)
+endif()
 if(USE_ARCH_M68K)
     list(APPEND _cdisasm_install_targets cdisasm_m68k)
     list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_m68k.h)
@@ -7154,4 +7181,29 @@ if(_cdisasm_is_top_level AND BUILD_TESTING AND
     else()
         message(STATUS "Private radare2 asm test needs ARM, x86 and formatting enabled")
     endif()
+endif()
+
+# IA64 development checks do not depend on retained MIPS evidence verification.
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
+    foreach(_ia64_test IN ITEMS test_ia64 test_ia64_catalog)
+        add_executable(cdisasm_${_ia64_test} tests/${_ia64_test}.c)
+        target_compile_features(cdisasm_${_ia64_test} PRIVATE c_std_11)
+        target_link_libraries(cdisasm_${_ia64_test} PRIVATE cdisasm)
+        add_test(NAME cdisasm_${_ia64_test} COMMAND cdisasm_${_ia64_test})
+        set_tests_properties(cdisasm_${_ia64_test} PROPERTIES LABELS "ia64;catalog")
+    endforeach()
+    find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME cdisasm_ia64_generated COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py" --check)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND CDISASM_BUILD_PACKAGE_TESTS)
+    add_test(NAME cdisasm_ia64_package_matrix COMMAND "${CMAKE_COMMAND}"
+        "-DSOURCE_DIR:PATH=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DWORK_DIR:PATH=${CMAKE_CURRENT_BINARY_DIR}/ia64-package-tests"
+        "-DGENERATOR:STRING=${CMAKE_GENERATOR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/test_ia64_package.cmake")
+    set_tests_properties(cdisasm_ia64_package_matrix PROPERTIES LABELS "ia64;package;install" RUN_SERIAL TRUE TIMEOUT 1200)
 endif()

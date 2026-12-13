@@ -34,6 +34,8 @@
  * Architecture namespace encoded in the upper 16 bits of every CPU ID.
  * The lower 16 bits are an architecture-local, append-only CPU ordinal.
  */
+/* IA64 generic dispatch returns all logical instructions in a 16-byte bundle.
+ * cdisasm_instruction_size(IA64) returns sizeof(cdisasm_ia64_bundle). */
 typedef uint32_t cdisasm_cpu_group;
 /** Complete CPU profile ID, including its architecture group. */
 typedef uint32_t cdisasm_cpu_id;
@@ -50,6 +52,7 @@ typedef uint32_t cdisasm_cpu_id;
 #define CDISASM_CPU_GROUP_MOS65XX UINT32_C(0x00070000)
 #define CDISASM_CPU_GROUP_Z80 UINT32_C(0x00080000)
 #define CDISASM_CPU_GROUP_M680X UINT32_C(0x00090000)
+#define CDISASM_CPU_GROUP_IA64 UINT32_C(0x000A0000)
 #define CDISASM_CPU_GROUP_OF(cpu_id) ((uint32_t)(cpu_id) & CDISASM_CPU_GROUP_MASK)
 #define CDISASM_CPU_ORDINAL_OF(cpu_id) ((uint32_t)(cpu_id) & CDISASM_CPU_ORDINAL_MASK)
 
