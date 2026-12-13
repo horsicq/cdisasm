@@ -4,12 +4,19 @@
 
 Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
 
-- Add an experimental IA-64 complete-bundle decoder: 556 recipes in 42 of
-  123 inventoried formats, five partial profiles, and a public slot/cursor API.
+- Add an experimental IA-64 complete-bundle decoder: 2,812 recipes across all
+  123 inventoried formats, 483 aliases, 18 operand symbols, five profiles,
+  and a public slot/cursor API.
   Generic decoding consumes 16 bytes and returns all logical instructions.
-  The full manual inventory, 81 remaining formats, alias recipes, complete
-  constraints and lossless formatting remain unfinished. See IA64_COVERAGE.md.
-  No IA-64 assembler is included in xxasm 0.9.0.
+  An independent census covers 2,686 named forms. Exact formatting retains
+  recipe identity and ignored bits; checked recipe/alias encoding and static
+  operand/placement helpers are available. Complete per-form legality and
+  native-profile audits remain unfinished. See IA64_COVERAGE.md.
+  xxasm 0.9.0 and CXAsm now consume these public recipes for IA-64 assembly,
+  including exact selectors and explicit/automatic bundles.
+- Correct PPC lswx destination/base/index legality while preserving documented
+  601, embedded-core and POWER behavior. Strict GNU validation admits the
+  reviewed Debian 2.47.50.20261120 banner with narrow existing predicates.
 - Add 29 retro profiles across MOS65XX, Intel/Z80/SM83/eZ80 and M680X,
   with 6,900 public forms and 21,855 profile/form/state tuples. Preserve
   existing CPU/form identities and previously supported profile decoding.

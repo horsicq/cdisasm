@@ -213,8 +213,7 @@ Logical address tags are bundle+0/+1/+2, independently of oracle display offsets
 Canonical formatting preserves templates and stops. The additive `_ex`
 formatters accept `CDISASM_IA64_FORMAT_EXACT`, retaining form identity and
 ignored bits using `.enc<ID>.w<HEX>.l<HEX>` after the mnemonic. The selector
-contains only ignored bits, never raw opcode or operand replacements. Its
-assembler/parser is P2 work. Public recipes remain provisional pending the
+contains only ignored bits, never raw opcode or operand replacements. xxasm 0.9.0 parses and validates this selector. Public recipes remain provisional pending the
 full inventory and legality audit.
 
 Checked alias expansion rejects truncating inputs and preserves outputs on
@@ -232,8 +231,15 @@ All manuals, generators, tests and external oracles are development-only;
 runtime builds require only the published source tree.
 
 The full local coverage ledger is `IA64_COVERAGE.md` (installed when present).
-IA-64 assembly is not implemented in xxasm 0.9.0 or CXAsm.
+xxasm 0.9.0 and CXAsm provide IA-64 assembly over the accepted catalog, with
+explicit/automatic bundles, labels, exact selectors and typed decode-back.
+Stops must be written explicitly; no dependency scheduling is performed.
 
 DAHR-aware memory hints advertise native availability in the architecture and
 9500 profiles, based on the 9500 processor reference. Earlier locality-hint
 behavior is separate. Common native masks remain incompletely audited.
+
+Checked direct recipe encoding preserves outputs on failure and rejects field
+truncation. Public operand checks cover five reviewed rule categories across
+1,811 recipes; zero issue bits do not certify the remaining legality conditions.
+Mixed static/rotating FP pairs can require runtime register-stack state.

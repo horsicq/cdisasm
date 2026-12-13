@@ -239,6 +239,18 @@ static int ppc_constraints(const cdisasm_ppc_form *form, cdisasm_ppc_cpu_id cpu,
     if (!form->encoding) {
         uint32_t word = words[0], op = word >> 26, xo = (word >> 1) & 1023u;
         unsigned cpu_index = CDISASM_CPU_ORDINAL_OF(cpu);
+        if (op == 31 && xo == 533 && !(form->features & CDISASM_PPC_FEATURE_POWER) &&
+            cpu != CDISASM_PPC_CPU_601 && cpu != CDISASM_PPC_CPU_403 &&
+            cpu != CDISASM_PPC_CPU_405 && cpu != CDISASM_PPC_CPU_403GCX) {
+            /* MPCFPE32B rev.2 p8-124 and ISA2.07B BookI p64 explicitly
+             * forbid RT=RA or RT=RB, independently of the XER byte count.
+             * Other loaded-range overlaps still require execution state.
+             * 601UM p10-110 describes POWER-compatible skipped loads;
+             * 403GA pp10-88/89, 403GCX pp11-93/94 and 405 pp9-87/88
+             * instead specify runtime loaded-range restrictions. */
+            unsigned rt = (word >> 21) & 31u;
+            if (rt == ((word >> 16) & 31u) || rt == ((word >> 11) & 31u)) return 0;
+        }
         if (op == 31 && xo == 86) {
             unsigned l = (word >> 21) & 7u;
             /* BookII2.02 p41 introduces local flush; ISA2.05 adds local

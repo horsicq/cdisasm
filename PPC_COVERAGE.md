@@ -309,3 +309,17 @@ M68K/MIPS semantics or hardware execution.
 Use `find_package(cdisasm CONFIG REQUIRED COMPONENTS ppc)` with
 `cdisasm::cdisasm_ppc`; availability is fixed by the installed public headers.
 Numeric unknown selectors preserve encoding without promising execution.
+
+## Post-P5 GNU validation
+
+The reviewed Debian GNU 2.47.50.20261120 oracle passes strict comparison:
+175,828 normal samples = 169,026 exact + 6,802 manual-backed KNOWN;
+1,406,624 expanded samples = 1,354,110 exact + 52,514 KNOWN, with zero
+unexplained differences in either run. The exact banner is admitted only by
+reviewed predicates; future versions are not automatically accepted.
+
+Standard lswx destination equality with RA/RB is rejected independently of XER.
+Documented 601, 403/405/403GCX and historical POWER behavior remains distinct.
+Other loaded-range overlap can depend on execution state. This correction and
+oracle-version audit do not close the independent assembly or hardware gaps
+listed above. Earlier Job 30 counts remain historical evidence.
