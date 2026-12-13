@@ -7196,6 +7196,8 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
     if(Python3_Interpreter_FOUND)
         add_test(NAME cdisasm_ia64_generated COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py" --check)
+        add_test(NAME cdisasm_ia64_named_inventory COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_named_inventory.py")
     endif()
 endif()
 

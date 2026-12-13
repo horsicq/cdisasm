@@ -191,11 +191,12 @@ and unverified release status; the PDF is retained only in the research cache.
 ### Experimental IA-64 decoder (incomplete)
 
 `USE_ARCH_IA64` defaults ON and exports `cdisasm::cdisasm_ia64` and
-`cdisasm_ia64.h`. The current catalog contains 556 recipes, representing
-42 of the 123 formats in the SDM Rev2.3 and specification-update summaries.
-This is not a full instruction catalog. Memory operations, most integer-only
-and system forms, many update additions, alias recipes, complete processor
-availability matrices and exhaustive operand constraints remain unfinished.
+`cdisasm_ia64.h`. The current catalog contains 2,812 recipes across all
+123 format numbers in the SDM Rev2.3 and specification-update summaries,
+plus 483 public alias recipes and 18 scoped operand symbols. An independent
+named census reconciles 2,686 named forms into those recipe partitions. Full
+operand relationships, reserved fields and native processor availability still
+need audit; named-form coverage does not establish full P1 acceptance.
 The exposed five profile names (`ia64`/`ia64-sdm23`, `itanium`, `itanium2`,
 `itanium9300`, `itanium9500`) describe the implemented subset only. A matching
 encoding is distinct from native implementation; `brl` records original
@@ -209,17 +210,30 @@ accepted and no decode flags are defined. Addresses must be bundle-aligned;
 unaligned host buffers are safe. Reserved templates and partially unsupported
 bundles return failure while preserving available diagnostics and raw bits.
 Logical address tags are bundle+0/+1/+2, independently of oracle display offsets.
-Canonical formatting preserves template and stops but is not yet a lossless
-assembly syntax for ignored bits. The public recipes are provisional pending
-completion of the instruction inventory; P2 must not assume P1 is complete.
+Canonical formatting preserves templates and stops. The additive `_ex`
+formatters accept `CDISASM_IA64_FORMAT_EXACT`, retaining form identity and
+ignored bits using `.enc<ID>.w<HEX>.l<HEX>` after the mnemonic. The selector
+contains only ignored bits, never raw opcode or operand replacements. Its
+assembler/parser is P2 work. Public recipes remain provisional pending the
+full inventory and legality audit.
 
-Implemented-catalog checks cover 647 GNU form/unit fixtures; each cdisasm and
-GNU objdump rendering reassembles to exactly the original complete bundle.
-These are independent encoding witnesses, not execution or full-profile
-availability proof. Full-scope strict validation intentionally fails while the
-manual inventory is incomplete; `--catalog-only` requests only agreement on
-the implemented subset. All manuals, generators, tests and external oracles
-are development-only; runtime builds require only the published source tree.
+Checked alias expansion rejects truncating inputs and preserves outputs on
+failure. Public placement requirements and `cdisasm_ia64_check_placement`
+cover static unit/slot/group/stop constraints; they do not insert stops or
+perform dependency analysis.
+
+Implemented-catalog checks cover 2,939 GNU form/unit fixtures: 2,314 exact
+complete-bundle matches and 625 narrowly classified unsupported update-hint
+spellings. Unsupported witnesses do not earn independent coverage. The 483
+public aliases have 639 exact GNU form/unit witnesses. Full-scope strict
+validation intentionally fails while the manual inventory/profile audit is
+incomplete; `--catalog-only` requests agreement on the implemented catalog.
+All manuals, generators, tests and external oracles are development-only;
+runtime builds require only the published source tree.
 
 The full local coverage ledger is `IA64_COVERAGE.md` (installed when present).
 IA-64 assembly is not implemented in xxasm 0.9.0 or CXAsm.
+
+DAHR-aware memory hints advertise native availability in the architecture and
+9500 profiles, based on the 9500 processor reference. Earlier locality-hint
+behavior is separate. Common native masks remain incompletely audited.

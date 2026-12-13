@@ -59,6 +59,41 @@ const cdisasm_ia64_form *CDISASM_CALL cdisasm_ia64_forms(void)
 {
     return ia64_forms;
 }
+uint32_t CDISASM_CALL cdisasm_ia64_alias_count(void)
+{
+    return (uint32_t)(sizeof(ia64_aliases) / sizeof(ia64_aliases[0]));
+}
+const cdisasm_ia64_alias *CDISASM_CALL cdisasm_ia64_aliases(void)
+{
+    return ia64_aliases;
+}
+uint32_t CDISASM_CALL cdisasm_ia64_symbol_count(void)
+{
+    return (uint32_t)(sizeof(ia64_symbols) / sizeof(ia64_symbols[0]));
+}
+const cdisasm_ia64_symbol *CDISASM_CALL cdisasm_ia64_symbols(void)
+{
+    return ia64_symbols;
+}
+int CDISASM_CALL cdisasm_ia64_check_placement(uint32_t form_id, uint8_t template_value, uint8_t slot,
+                                           uint8_t previous_stop, uint8_t qp)
+{
+    const cdisasm_ia64_form *f;
+    const cdisasm_ia64_template *t;
+    unsigned end;
+    if (!form_id || form_id > cdisasm_ia64_form_count() || template_value > 31 || slot > 2 || previous_stop > 1 || qp > 63) return 0;
+    f = &ia64_forms[form_id - 1];
+    t = &ia64_templates[template_value];
+    if (!t->valid || t->unit[slot] == CDISASM_IA64_UNIT_X) return 0;
+    end = t->unit[slot] == CDISASM_IA64_UNIT_L ? slot + 1u : slot;
+    if (!(f->units & t->unit[end]) || (qp && (!f->predicated || (f->requirements & CDISASM_IA64_REQUIRE_QP0)))) return 0;
+    if ((f->requirements & CDISASM_IA64_REQUIRE_SLOT2) && slot != 2) return 0;
+    if ((f->requirements & CDISASM_IA64_REQUIRE_STOP_AFTER) && !(t->stop_mask & (1u << end))) return 0;
+    if (f->requirements & CDISASM_IA64_REQUIRE_GROUP_FIRST) {
+        if (slot > 1 || (slot == 0 ? !previous_stop : !(t->stop_mask & 1u))) return 0;
+    }
+    return 1;
+}
 static int valid_operand(const cdisasm_ia64_form_operand *op)
 {
     unsigned i;
@@ -106,6 +141,115 @@ int CDISASM_CALL cdisasm_ia64_field_set(uint64_t *word, uint64_t *extension, con
     *extension = words[1];
     return 1;
 }
+int CDISASM_CALL cdisasm_ia64_form_encode(uint32_t form_id, const uint64_t *values, size_t count, uint8_t qp,
+                                        uint64_t *word, uint64_t *extension)
+{
+    const cdisasm_ia64_form *f;
+    uint64_t w, e, previous = 0;
+    unsigned j;
+    if (!form_id || form_id > cdisasm_ia64_form_count() || !word || !extension || word == extension || qp > 63) return 0;
+    f = &ia64_forms[form_id - 1];
+    if (count != f->operand_count || (count && !values) || (!f->predicated && qp)) return 0;
+    w = f->match | (f->predicated ? qp : 0u);
+    e = f->extension_match;
+    for (j = 0; j < count; j++) {
+        const cdisasm_ia64_form_operand *op = &f->operand[j];
+        uint64_t v = values[j], raw, decoded, encoded_value = v;
+        if (op->kind == CDISASM_IA64_OP_ALLOC_OUT && j) {
+            /* sof cannot wrap to a small representable field. */
+            if (v > UINT64_MAX - previous) return 0;
+            encoded_value += previous;
+        }
+        raw = (((encoded_value - (uint64_t)(int64_t)op->bias) >> op->shift) ^ op->value_xor) & low_mask(op->bits);
+        decoded = raw ^ op->value_xor;
+        if (op->is_signed && (decoded & (UINT64_C(1) << (op->bits - 1)))) decoded |= ~low_mask(op->bits);
+        decoded = (decoded << op->shift) + (uint64_t)(int64_t)op->bias;
+        if (decoded != encoded_value || !cdisasm_ia64_field_set(&w, &e, op, raw)) return 0;
+        previous = v;
+    }
+    *word = w;
+    *extension = e;
+    return 1;
+}
+uint32_t CDISASM_CALL cdisasm_ia64_form_operand_rules(uint32_t form_id)
+{
+    return form_id && form_id <= cdisasm_ia64_form_count() ? ia64_operand_rules[form_id - 1] : 0;
+}
+uint32_t CDISASM_CALL cdisasm_ia64_check_operands(uint32_t form_id, const uint64_t *v, size_t count, uint8_t qp)
+{
+    uint64_t w, e;
+    uint32_t rules, issues = 0;
+    if (!cdisasm_ia64_form_encode(form_id, v, count, qp, &w, &e)) return CDISASM_IA64_OPERAND_BAD_VALUE;
+    rules = ia64_operand_rules[form_id - 1];
+    if (rules & CDISASM_IA64_OPERANDS_REGISTER_DESTINATION) {
+        const cdisasm_ia64_form *f = &ia64_forms[form_id - 1];
+        unsigned j;
+        /* SDM3 Table3-1: constant GR0 and FR0/FR1 cannot be written. */
+        for (j = 0; j < f->destinations; j++) {
+            if ((f->operand[j].kind == CDISASM_IA64_OP_GR && !v[j]) ||
+                (f->operand[j].kind == CDISASM_IA64_OP_FR && v[j] < 2))
+                issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+        }
+    }
+    /* Intel SDM3 alloc pp3:16-17; check_target_register_sof Table3-1. */
+    if (rules & CDISASM_IA64_OPERANDS_ALLOC) {
+        uint64_t sof = v[3] + v[4]; /* checked for overflow by form_encode */
+        if (qp || sof > 96 || v[5] > sof || !v[0] || (v[0] >= 32 && v[0] - 32 >= sof))
+            issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+    }
+    /* Intel SDM3 ld p3:154: base update also writes r3. */
+    if ((rules & CDISASM_IA64_OPERANDS_LOAD_UPDATE) && (!v[0] || !v[1] || v[0] == v[1]))
+        issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+    /* Intel SDM3 ldfp pp3:161-162: bank is physical, after rotation. */
+    if (rules & CDISASM_IA64_OPERANDS_FP_PAIR) {
+        if (v[0] < 2 || v[1] < 2 || (count == 4 && !v[2])) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+        if ((v[0] < 32) != (v[1] < 32)) issues |= CDISASM_IA64_OPERAND_NEEDS_STATE;
+        else if (!((v[0] ^ v[1]) & 1u)) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+    }
+    if ((rules & CDISASM_IA64_OPERANDS_PREDICATE_PAIR) && v[0] == v[1]) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+    return issues;
+}
+int CDISASM_CALL cdisasm_ia64_alias_expand(uint32_t alias_id, const uint64_t *values, size_t count, uint8_t qp,
+                                         uint64_t *word, uint64_t *extension)
+{
+    const cdisasm_ia64_alias *a;
+    const cdisasm_ia64_form *f;
+    uint64_t expanded[CDISASM_IA64_MAX_OPERANDS];
+    unsigned j;
+    if (!alias_id || alias_id > cdisasm_ia64_alias_count()) return 0;
+    a = &ia64_aliases[alias_id - 1];
+    f = &ia64_forms[a->form_id - 1];
+    if (count != a->input_count || (count && !values)) return 0;
+    for (j = 0; j < count; j++) {
+        unsigned kind = a->input_kind[j];
+        if ((kind == CDISASM_IA64_OP_GR || kind == CDISASM_IA64_OP_FR || kind == CDISASM_IA64_OP_AR || kind == CDISASM_IA64_OP_CR) && values[j] > 127) return 0;
+        if (kind == CDISASM_IA64_OP_PR && values[j] > 63) return 0;
+        if (kind == CDISASM_IA64_OP_BR && values[j] > 7) return 0;
+    }
+    for (j = 0; j < f->operand_count; j++) {
+        const cdisasm_ia64_alias_operand *m = &a->operand[j];
+        uint64_t v = m->input < 0 ? 0 : values[(unsigned)m->input];
+        expanded[j] = v * (uint64_t)(int64_t)m->scale + (uint64_t)(int64_t)m->offset;
+    }
+    return cdisasm_ia64_form_encode(a->form_id, expanded, f->operand_count, qp, word, extension);
+}
+uint64_t CDISASM_CALL cdisasm_ia64_form_ignored_mask(const cdisasm_ia64_form *form, unsigned word)
+{
+    uint64_t used;
+    unsigned i, j;
+    if (!form || word > 1 || form->operand_count > CDISASM_IA64_MAX_OPERANDS) return 0;
+    if (word && !(form->units & CDISASM_IA64_UNIT_X)) return 0;
+    used = word ? form->extension_mask : form->mask | (form->predicated ? UINT64_C(63) : 0);
+    for (i = 0; i < form->operand_count; i++) {
+        const cdisasm_ia64_form_operand *op = &form->operand[i];
+        if (!valid_operand(op)) return 0;
+        for (j = 0; j < op->field_count; j++) {
+            const cdisasm_ia64_field *f = &op->field[j];
+            if (f->word == word) used |= low_mask(f->width) << f->lsb;
+        }
+    }
+    return low_mask(41) & ~used;
+}
 static uint64_t slot_bits(const uint8_t *code, unsigned slot)
 {
     uint64_t value = 0;
@@ -129,7 +273,7 @@ static void decode_operation(cdisasm_ia64_instruction *ins)
         ins->semantic_id = f->semantic_id;
         ins->profile_mask = f->profile_mask;
         ins->native_profile_mask = f->native_profile_mask;
-        ins->qp = (uint8_t)(ins->word & 63);
+        ins->qp = f->predicated ? (uint8_t)(ins->word & 63) : 0;
         ins->operand_count = f->operand_count;
         for (j = 0; j < f->operand_count; j++) {
             const cdisasm_ia64_form_operand *o = &f->operand[j];
@@ -139,10 +283,11 @@ static void decode_operation(cdisasm_ia64_instruction *ins)
             v->is_signed = o->is_signed;
             v->shift = o->shift;
             v->raw = cdisasm_ia64_field_get(ins->word, ins->extension, o);
-            v->value = v->raw;
-            if (o->is_signed && (v->raw & (UINT64_C(1) << (o->bits - 1)))) v->value |= ~low_mask(o->bits);
+            v->value = v->raw ^ o->value_xor;
+            if (o->is_signed && (v->value & (UINT64_C(1) << (o->bits - 1)))) v->value |= ~low_mask(o->bits);
             v->value = (v->value << o->shift) + (uint64_t)(int64_t)o->bias;
-            if (o->kind == CDISASM_IA64_OP_TARGET) v->target = ins->bundle_address + v->value;
+            if (o->kind == CDISASM_IA64_OP_ALLOC_OUT && j) v->value -= ins->operand[j - 1].value;
+            if ((o->kind == CDISASM_IA64_OP_TARGET || o->kind == CDISASM_IA64_OP_TAG)) v->target = ins->bundle_address + v->value;
         }
         ins->status = CDISASM_STATUS_OK;
         return;

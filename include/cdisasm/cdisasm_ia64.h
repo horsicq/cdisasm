@@ -16,6 +16,7 @@ extern "C" {
 #define CDISASM_IA64_CPU_ITANIUM9500 (CDISASM_CPU_GROUP_IA64 | 4u)
 #define CDISASM_IA64_CPU_COUNT 5u
 #define CDISASM_IA64_MODE_64 64u
+#define CDISASM_IA64_FORMAT_EXACT 1u
 #define CDISASM_IA64_MAX_OPERANDS 6u
 #define CDISASM_IA64_MAX_FIELDS 6u
 #define CDISASM_IA64_UNIT_M 1u
@@ -31,7 +32,48 @@ extern "C" {
 #define CDISASM_IA64_OP_IMMEDIATE 5u
 #define CDISASM_IA64_OP_TARGET 6u
 #define CDISASM_IA64_OP_DAHR 7u
+#define CDISASM_IA64_OP_AR 8u
+#define CDISASM_IA64_OP_PR_FILE 9u
+#define CDISASM_IA64_OP_PR_ROT 10u
+#define CDISASM_IA64_OP_IP 11u
+#define CDISASM_IA64_OP_MUX_TYPE 12u
+#define CDISASM_IA64_OP_MEMORY 13u
+#define CDISASM_IA64_OP_ALLOC_OUT 14u
+#define CDISASM_IA64_OP_CR 15u
+#define CDISASM_IA64_OP_PSR 16u
+#define CDISASM_IA64_OP_PSR_L 17u
+#define CDISASM_IA64_OP_PSR_UM 18u
+#define CDISASM_IA64_OP_RR 19u
+#define CDISASM_IA64_OP_DBR 20u
+#define CDISASM_IA64_OP_IBR 21u
+#define CDISASM_IA64_OP_PKR 22u
+#define CDISASM_IA64_OP_PMC 23u
+#define CDISASM_IA64_OP_PMD 24u
+#define CDISASM_IA64_OP_DTR 25u
+#define CDISASM_IA64_OP_ITR 26u
+#define CDISASM_IA64_OP_CPUID 27u
+#define CDISASM_IA64_OP_DAHR_INDIRECT 28u
+/* Prediction tags name a containing bundle; their source labels may denote
+ * physical slot1/2. Actual control-flow TARGET operands require bundle starts. */
+#define CDISASM_IA64_OP_TAG 29u
 #define CDISASM_IA64_STATUS_CONTINUATION 7u
+/* Static assembly placement requirements, independent of instruction decoding.
+ * GROUP_FIRST permits slot0 with a preceding group boundary, or slot1 of an
+ * MMI template with a stop after slot0. It excludes slot2. These flags do not
+ * replace dependency analysis or execution-state/operand legality checks. */
+#define CDISASM_IA64_REQUIRE_GROUP_FIRST 1u
+#define CDISASM_IA64_REQUIRE_SLOT2 2u
+#define CDISASM_IA64_REQUIRE_STOP_AFTER 4u
+#define CDISASM_IA64_REQUIRE_QP0 8u
+/* Reviewed operand-rule subsets; these do not certify full legality. */
+#define CDISASM_IA64_OPERANDS_ALLOC 1u
+#define CDISASM_IA64_OPERANDS_LOAD_UPDATE 2u
+#define CDISASM_IA64_OPERANDS_FP_PAIR 4u
+#define CDISASM_IA64_OPERANDS_PREDICATE_PAIR 8u
+#define CDISASM_IA64_OPERANDS_REGISTER_DESTINATION 16u
+#define CDISASM_IA64_OPERAND_BAD_VALUE 1u
+#define CDISASM_IA64_OPERAND_BAD_RELATION 2u
+#define CDISASM_IA64_OPERAND_NEEDS_STATE 4u
 
 typedef struct cdisasm_ia64_profile {
     uint32_t cpu_id, profile_mask;
@@ -52,6 +94,7 @@ typedef struct cdisasm_ia64_form_operand {
     uint8_t kind, bits, is_signed, shift, field_count;
     int8_t bias;
     cdisasm_ia64_field field[CDISASM_IA64_MAX_FIELDS];
+    uint8_t value_xor; /* XOR raw before sign extension, shift and bias. */
 } cdisasm_ia64_form_operand;
 typedef struct cdisasm_ia64_form {
     uint64_t mask, match, extension_mask, extension_match;
@@ -59,7 +102,29 @@ typedef struct cdisasm_ia64_form {
     const char *name, *format, *source;
     uint8_t units, predicated, operand_count, destinations;
     cdisasm_ia64_form_operand operand[CDISASM_IA64_MAX_OPERANDS];
+    uint32_t requirements;
 } cdisasm_ia64_form;
+/* Each target operand value is input[index]*scale+offset, modulo 2^64.
+ * input=-1 denotes a constant (scale=0). Apply the target form's checked
+ * range/field constraints AFTER expansion; never truncate an alias operand. */
+typedef struct cdisasm_ia64_alias_operand {
+    int8_t input, scale;
+    int16_t offset;
+} cdisasm_ia64_alias_operand;
+typedef struct cdisasm_ia64_alias {
+    uint32_t id, form_id;
+    const char *name, *source;
+    uint8_t input_count, destinations, input_kind[CDISASM_IA64_MAX_OPERANDS];
+    cdisasm_ia64_alias_operand operand[CDISASM_IA64_MAX_OPERANDS];
+} cdisasm_ia64_alias;
+/* Scoped symbolic operand values. scope is the mnemonic root; an assembler
+ * must not accept a symbol in an unrelated instruction. fclass masks may be
+ * OR-combined. These are numeric facts, not host/runtime register values. */
+typedef struct cdisasm_ia64_symbol {
+    uint32_t id, value;
+    uint8_t kind;
+    const char *scope, *name, *source;
+} cdisasm_ia64_symbol;
 typedef struct cdisasm_ia64_operand {
     uint64_t raw, value, target; /* value is a modulo-2^64 bit pattern */
     uint8_t kind, bits, is_signed, shift;
@@ -89,6 +154,43 @@ CDISASM_API cdisasm_status CDISASM_CALL cdisasm_ia64_cpu_decode_flag_mask(cdisas
 CDISASM_API const cdisasm_ia64_template *CDISASM_CALL cdisasm_ia64_templates(void);
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_form_count(void);
 CDISASM_API const cdisasm_ia64_form *CDISASM_CALL cdisasm_ia64_forms(void);
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_alias_count(void);
+CDISASM_API const cdisasm_ia64_alias *CDISASM_CALL cdisasm_ia64_aliases(void);
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_symbol_count(void);
+CDISASM_API const cdisasm_ia64_symbol *CDISASM_CALL cdisasm_ia64_symbols(void);
+/* Encode semantic values using the selected public recipe, with exact checked
+ * range/alignment/fixed-field conversions. TARGET/TAG are bundle-relative byte
+ * displacements, modulo 2^64. Uses the decoder's canonical alloc partition
+ * (i=0, l=sol, o=sof-sol). Does not check operand relationships, execution
+ * state, placement or native availability. Outputs are unchanged on failure,
+ * and may not alias each other. No ignored bits are inserted. */
+CDISASM_API int CDISASM_CALL cdisasm_ia64_form_encode(uint32_t form_id, const uint64_t *values, size_t count, uint8_t qp,
+                                                   uint64_t *word, uint64_t *extension);
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_form_operand_rules(uint32_t form_id);
+/* Returns issue bits for representability and the explicitly exposed reviewed
+ * rules only. Zero is NOT a complete legality certificate. Faulting operand
+ * relationships are checked assuming the instruction executes. NEEDS_STATE
+ * marks a mixed static/rotating FP pair whose bank test needs CFM.rrb.fr;
+ * neither parity is rejected without that state. Decode remains unchanged.
+ * Invalid form/count/pointer/qp/range returns BAD_VALUE. */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_check_operands(uint32_t form_id, const uint64_t *values, size_t count, uint8_t qp);
+/* Expand a catalog alias into raw operation/extension words. Inputs are semantic
+ * operand values (TARGET/TAG are bundle-relative byte displacements). Checks
+ * register ranges, fixed operands, immediate ranges and alignment without
+ * truncation. qp must be zero for unpredicated forms. Outputs are unchanged on
+ * failure. This does not check execution-state faults, dependencies, or bundle
+ * placement; successful expansion is not a native-processor availability claim. */
+CDISASM_API int CDISASM_CALL cdisasm_ia64_alias_expand(uint32_t alias_id, const uint64_t *values, size_t count, uint8_t qp,
+                                                    uint64_t *word, uint64_t *extension);
+/* Check static unit/slot/group/qp requirements only. slot is the logical start
+ * (1 for an MLX operation, never its continuation at 2). previous_stop is 0/1
+ * and describes the boundary before this bundle, including a stream-start
+ * boundary. Does not insert stops or perform dependency analysis. */
+CDISASM_API int CDISASM_CALL cdisasm_ia64_check_placement(uint32_t form_id, uint8_t template_value, uint8_t slot,
+                                                       uint8_t previous_stop, uint8_t qp);
+/* Bits not fixed or represented by operand/qualifying-predicate fields.
+ * Exact formatting prints only these retained bits, never raw opcode escapes. */
+CDISASM_API uint64_t CDISASM_CALL cdisasm_ia64_form_ignored_mask(const cdisasm_ia64_form *form, unsigned word);
 /* Full containing bundle required. Mode0/64 only, no flags, address aligned16.
  * Truncation/bad arguments clear a non-NULL result. Invalid/unsupported bundles
  * retain raw bytes and individual diagnostic records, but return zero.
@@ -105,7 +207,13 @@ CDISASM_API uint64_t CDISASM_CALL cdisasm_ia64_field_get(uint64_t word, uint64_t
 CDISASM_API int CDISASM_CALL cdisasm_ia64_field_set(uint64_t *word, uint64_t *extension, const cdisasm_ia64_form_operand *operand, uint64_t raw);
 #if USE_DISASM_FORMAT
 /* Returns required length excluding NUL; always terminates when capacity>0.
- * Canonical text may omit ignored bits; this is not yet a lossless format. */
+ * Canonical text may omit ignored bits. EXACT adds .enc<ID>.w<HEX>.l<HEX>
+ * after the mnemonic: stable form identity and ignored operation/L bits only.
+ * Operand fields (including transformed counts) remain ordinary typed text.
+ * A future assembler must reject selector/name/operand disagreement and any
+ * retained bits outside form_ignored_mask; this is not raw instruction syntax. */
+CDISASM_API size_t CDISASM_CALL cdisasm_ia64_format_instruction_ex(const cdisasm_ia64_instruction *instruction, uint32_t flags, char *text, size_t capacity);
+CDISASM_API size_t CDISASM_CALL cdisasm_ia64_format_bundle_ex(const cdisasm_ia64_bundle *bundle, uint32_t flags, char *text, size_t capacity);
 CDISASM_API size_t CDISASM_CALL cdisasm_ia64_format_instruction(const cdisasm_ia64_instruction *instruction, char *text, size_t capacity);
 CDISASM_API size_t CDISASM_CALL cdisasm_ia64_format_bundle(const cdisasm_ia64_bundle *bundle, char *text, size_t capacity);
 #endif
