@@ -186,3 +186,40 @@ components; disabling a family removes its API/processor availability.
 Manufacturer manuals and validation tools remain unpublished. The Nintendo
 manual used for SM83 is a public mirror with historic confidentiality markings
 and unverified release status; the PDF is retained only in the research cache.
+
+
+### Experimental IA-64 decoder (incomplete)
+
+`USE_ARCH_IA64` defaults ON and exports `cdisasm::cdisasm_ia64` and
+`cdisasm_ia64.h`. The current catalog contains 556 recipes, representing
+42 of the 123 formats in the SDM Rev2.3 and specification-update summaries.
+This is not a full instruction catalog. Memory operations, most integer-only
+and system forms, many update additions, alias recipes, complete processor
+availability matrices and exhaustive operand constraints remain unfinished.
+The exposed five profile names (`ia64`/`ia64-sdm23`, `itanium`, `itanium2`,
+`itanium9300`, `itanium9500`) describe the implemented subset only. A matching
+encoding is distinct from native implementation; `brl` records original
+Itanium's lack of native support, and DAHR writes record legacy nop behavior.
+
+Generic decoding returns a complete `cdisasm_ia64_bundle` and consumes16 bytes.
+`cdisasm_instruction_size` returns the size of that result structure. The
+separate slot/cursor API emits an MLX operation once, at slot1 with span2;
+slot2 is a continuation. Instruction storage is little endian; mode0/64 are
+accepted and no decode flags are defined. Addresses must be bundle-aligned;
+unaligned host buffers are safe. Reserved templates and partially unsupported
+bundles return failure while preserving available diagnostics and raw bits.
+Logical address tags are bundle+0/+1/+2, independently of oracle display offsets.
+Canonical formatting preserves template and stops but is not yet a lossless
+assembly syntax for ignored bits. The public recipes are provisional pending
+completion of the instruction inventory; P2 must not assume P1 is complete.
+
+Implemented-catalog checks cover 647 GNU form/unit fixtures; each cdisasm and
+GNU objdump rendering reassembles to exactly the original complete bundle.
+These are independent encoding witnesses, not execution or full-profile
+availability proof. Full-scope strict validation intentionally fails while the
+manual inventory is incomplete; `--catalog-only` requests only agreement on
+the implemented subset. All manuals, generators, tests and external oracles
+are development-only; runtime builds require only the published source tree.
+
+The full local coverage ledger is `IA64_COVERAGE.md` (installed when present).
+IA-64 assembly is not implemented in xxasm 0.9.0 or CXAsm.

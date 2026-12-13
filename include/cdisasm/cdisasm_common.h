@@ -34,8 +34,6 @@
  * Architecture namespace encoded in the upper 16 bits of every CPU ID.
  * The lower 16 bits are an architecture-local, append-only CPU ordinal.
  */
-/* IA64 generic dispatch returns all logical instructions in a 16-byte bundle.
- * cdisasm_instruction_size(IA64) returns sizeof(cdisasm_ia64_bundle). */
 typedef uint32_t cdisasm_cpu_group;
 /** Complete CPU profile ID, including its architecture group. */
 typedef uint32_t cdisasm_cpu_id;
@@ -213,6 +211,7 @@ CDISASM_API const char *CDISASM_CALL cdisasm_status_string(cdisasm_status status
 /**
  * Returns the result-structure size required by the architecture in cpu_id.
  * The value is zero when that architecture is unknown or disabled.
+ * IA64 returns sizeof(cdisasm_ia64_bundle), not the 16-byte consumption size.
  */
 CDISASM_API size_t CDISASM_CALL cdisasm_instruction_size(cdisasm_cpu_id cpu_id);
 
@@ -227,6 +226,9 @@ CDISASM_API cdisasm_status CDISASM_CALL cdisasm_cpu_decode_flag_mask(cdisasm_cpu
 
 /**
  * Decodes one instruction by dispatching on the architecture group in cpu_id.
+ * IA64 is an aggregate exception: it returns a complete cdisasm_ia64_bundle
+ * containing all two or three logical instructions and consumes16 bytes.
+ * Use cdisasm_ia64_decode_slot for an individual logical instruction.
  *
  * Use the mode and instruction structure accepted by the selected architecture's
  * decode function (for example, cdisasm_x86_instruction for cdisasm_x86_decode).

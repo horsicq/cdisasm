@@ -7207,3 +7207,22 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND CDISASM_BUILD_PACKAGE_TESTS)
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/test_ia64_package.cmake")
     set_tests_properties(cdisasm_ia64_package_matrix PROPERTIES LABELS "ia64;package;install" RUN_SERIAL TRUE TIMEOUT 1200)
 endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64 AND USE_DISASM_FORMAT AND Python3_Interpreter_FOUND)
+    set(CDISASM_IA64_BINUTILS_ROOT "$ENV{HOME}/.cache/ia64vb-work/tools/binutils-2.40"
+        CACHE PATH "Rootless GNU IA64 oracle (development tests only)")
+    if(EXISTS "${CDISASM_IA64_BINUTILS_ROOT}/usr/bin/ia64-linux-gnu-as")
+        add_test(NAME cdisasm_ia64_gnu_catalog_agreement COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_diff.py"
+            --catalog $<TARGET_FILE:cdisasm_test_ia64_catalog> --tools "${CDISASM_IA64_BINUTILS_ROOT}"
+            --output "${CMAKE_CURRENT_BINARY_DIR}/ia64-gnu" --strict --catalog-only)
+        set_tests_properties(cdisasm_ia64_gnu_catalog_agreement PROPERTIES LABELS "ia64;oracle;partial-catalog" TIMEOUT 120)
+    endif()
+endif()
+
+# The current publisher allowlist predates the IA64 coverage document.
+# README.md retains the public scope when this optional document is absent.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/IA64_COVERAGE.md")
+    install(FILES IA64_COVERAGE.md DESTINATION "${CMAKE_INSTALL_DATADIR}/cdisasm")
+    install(FILES IA64_COVERAGE.md DESTINATION "${CMAKE_INSTALL_DATADIR}/cdisasm/docs")
+endif()

@@ -30,6 +30,7 @@ extern "C" {
 #define CDISASM_IA64_OP_BR 4u
 #define CDISASM_IA64_OP_IMMEDIATE 5u
 #define CDISASM_IA64_OP_TARGET 6u
+#define CDISASM_IA64_OP_DAHR 7u
 #define CDISASM_IA64_STATUS_CONTINUATION 7u
 
 typedef struct cdisasm_ia64_profile {
@@ -93,12 +94,12 @@ CDISASM_API const cdisasm_ia64_form *CDISASM_CALL cdisasm_ia64_forms(void);
  * retain raw bytes and individual diagnostic records, but return zero.
  * The return value on complete success is16 physical bytes. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_decode_bundle(cdisasm_cpu_id cpu, uint32_t mode, const uint8_t *code, size_t size, uint64_t address,
-                                                          const cdisasm_decode_flags *flags, cdisasm_ia64_bundle *result);
+                                                             const cdisasm_decode_flags *flags, cdisasm_ia64_bundle *result);
 /* cursor indexes the provided buffer, never a pointer before it. The buffer's
  * base address must be aligned. Advances only on success; overflow is rejected.
  * MLX slot2 returns CONTINUATION; logical instruction starts at slot1. */
 CDISASM_API cdisasm_status CDISASM_CALL cdisasm_ia64_decode_slot(cdisasm_cpu_id cpu, uint32_t mode, const uint8_t *code, size_t size, uint64_t address,
-                                                              const cdisasm_decode_flags *flags, cdisasm_ia64_cursor *cursor, cdisasm_ia64_instruction *result);
+                                                                 const cdisasm_decode_flags *flags, cdisasm_ia64_cursor *cursor, cdisasm_ia64_instruction *result);
 CDISASM_API uint64_t CDISASM_CALL cdisasm_ia64_field_get(uint64_t word, uint64_t extension, const cdisasm_ia64_form_operand *operand);
 /* Checked raw field insertion; leaves both words unchanged on failure. */
 CDISASM_API int CDISASM_CALL cdisasm_ia64_field_set(uint64_t *word, uint64_t *extension, const cdisasm_ia64_form_operand *operand, uint64_t raw);
