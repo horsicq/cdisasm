@@ -71,6 +71,8 @@ extern "C" {
 #define CDISASM_IA64_OPERANDS_FP_PAIR 4u
 #define CDISASM_IA64_OPERANDS_PREDICATE_PAIR 8u
 #define CDISASM_IA64_OPERANDS_REGISTER_DESTINATION 16u
+#define CDISASM_IA64_OPERANDS_REGISTER_NAMESPACE 32u
+#define CDISASM_IA64_OPERANDS_BASE_UPDATE 64u
 #define CDISASM_IA64_OPERAND_BAD_VALUE 1u
 #define CDISASM_IA64_OPERAND_BAD_RELATION 2u
 #define CDISASM_IA64_OPERAND_NEEDS_STATE 4u
@@ -116,6 +118,7 @@ typedef struct cdisasm_ia64_alias {
     const char *name, *source;
     uint8_t input_count, destinations, input_kind[CDISASM_IA64_MAX_OPERANDS];
     cdisasm_ia64_alias_operand operand[CDISASM_IA64_MAX_OPERANDS];
+    uint64_t input_max[CDISASM_IA64_MAX_OPERANDS]; /* unsigned cap, UINT64_MAX if unrestricted */
 } cdisasm_ia64_alias;
 /* Scoped symbolic operand values. scope is the mnemonic root; an assembler
  * must not accept a symbol in an unrelated instruction. fclass masks may be
@@ -167,11 +170,18 @@ CDISASM_API const cdisasm_ia64_symbol *CDISASM_CALL cdisasm_ia64_symbols(void);
 CDISASM_API int CDISASM_CALL cdisasm_ia64_form_encode(uint32_t form_id, const uint64_t *values, size_t count, uint8_t qp,
                                                    uint64_t *word, uint64_t *extension);
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_form_operand_rules(uint32_t form_id);
+/* Native profile mask for represented operand values. Refines form metadata
+ * for operand-selected facilities (CR.IIB0/1 require 9300 or later). This is
+ * not a complete native-facility audit or execution-state check. */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_native_profiles(uint32_t form_id, const uint64_t *values, size_t count);
+
 /* Returns issue bits for representability and the explicitly exposed reviewed
  * rules only. Zero is NOT a complete legality certificate. Faulting operand
  * relationships are checked assuming the instruction executes. NEEDS_STATE
  * marks a mixed static/rotating FP pair whose bank test needs CFM.rrb.fr;
- * neither parity is rejected without that state. Decode remains unchanged.
+ * neither parity is rejected without that state. Statically illegal reviewed operand
+ * relationships decode as INVALID_INSTRUCTION, retaining the form and
+ * operands for inspection. Runtime predicate/state values are not evaluated.
  * Invalid form/count/pointer/qp/range returns BAD_VALUE. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_check_operands(uint32_t form_id, const uint64_t *values, size_t count, uint8_t qp);
 /* Expand a catalog alias into raw operation/extension words. Inputs are semantic

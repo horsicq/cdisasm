@@ -4,8 +4,12 @@
 
 Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
 
+- Tighten IA-64 static operand decoding and assembly: enforce AR/CR namespaces,
+  legal units, read-only writes and write-back base restrictions; refine IIB0/1
+  native availability. Add checked nop.i/break.i MLX compatibility aliases.
+  Preserve runtime-state and unfinished per-form/profile audit limitations.
 - Add an experimental IA-64 complete-bundle decoder: 2,812 recipes across all
-  123 inventoried formats, 483 aliases, 18 operand symbols, five profiles,
+  123 inventoried formats, 485 aliases, 18 operand symbols, five profiles,
   and a public slot/cursor API.
   Generic decoding consumes 16 bytes and returns all logical instructions.
   An independent census covers 2,686 named forms. Exact formatting retains

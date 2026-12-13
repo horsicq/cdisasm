@@ -193,7 +193,7 @@ and unverified release status; the PDF is retained only in the research cache.
 `USE_ARCH_IA64` defaults ON and exports `cdisasm::cdisasm_ia64` and
 `cdisasm_ia64.h`. The current catalog contains 2,812 recipes across all
 123 format numbers in the SDM Rev2.3 and specification-update summaries,
-plus 483 public alias recipes and 18 scoped operand symbols. An independent
+plus 485 public alias recipes and 18 scoped operand symbols. An independent
 named census reconciles 2,686 named forms into those recipe partitions. Full
 operand relationships, reserved fields and native processor availability still
 need audit; named-form coverage does not establish full P1 acceptance.
@@ -223,8 +223,9 @@ perform dependency analysis.
 
 Implemented-catalog checks cover 2,939 GNU form/unit fixtures: 2,314 exact
 complete-bundle matches and 625 narrowly classified unsupported update-hint
-spellings. Unsupported witnesses do not earn independent coverage. The 483
-public aliases have 639 exact GNU form/unit witnesses. Full-scope strict
+spellings. Unsupported witnesses do not earn independent coverage. The 485
+public aliases have 641 GNU form/unit attempts: 639 exact and two
+manual-backed unsupported MLX spellings (nop.i/break.i). Full-scope strict
 validation intentionally fails while the manual inventory/profile audit is
 incomplete; `--catalog-only` requests agreement on the implemented catalog.
 All manuals, generators, tests and external oracles are development-only;
@@ -240,6 +241,14 @@ DAHR-aware memory hints advertise native availability in the architecture and
 behavior is separate. Common native masks remain incompletely audited.
 
 Checked direct recipe encoding preserves outputs on failure and rejects field
-truncation. Public operand checks cover five reviewed rule categories across
-1,811 recipes; zero issue bits do not certify the remaining legality conditions.
+truncation. Public operand checks cover seven reviewed rule categories across
+1,936 recipes; zero issue bits do not certify the remaining legality conditions.
 Mixed static/rotating FP pairs can require runtime register-stack state.
+
+Reviewed static operand violations now fail decoding while preserving diagnostics.
+AR/CR moves enforce reserved/read-only indices and legal units; ignored AR48–63
+and AR112–127 remain legal on both units. Write-back bases reject r0. The
+operand-sensitive native-profile query gates CR.IIB0/1 to the architecture,
+9300 and 9500 profiles. Runtime-dependent faults remain outside static checks.
+GNU 2.47 also rejects all 625 unsupported catalog witnesses; no new witness
+credit is claimed. See IA64_COVERAGE.md for Q1's bounded legality evidence.

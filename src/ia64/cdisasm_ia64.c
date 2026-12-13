@@ -94,6 +94,21 @@ int CDISASM_CALL cdisasm_ia64_check_placement(uint32_t form_id, uint8_t template
     }
     return 1;
 }
+uint32_t CDISASM_CALL cdisasm_ia64_native_profiles(uint32_t form_id, const uint64_t *values, size_t count)
+{
+    const cdisasm_ia64_form *f;
+    uint64_t w, e;
+    uint32_t mask;
+    unsigned j;
+    if (!cdisasm_ia64_form_encode(form_id, values, count, 0, &w, &e)) return 0;
+    f = &ia64_forms[form_id - 1];
+    mask = f->native_profile_mask;
+    /* Intel 9300 323602-001 section2.5 p26: CR26/27 are NEW IIB registers.
+     * I9500 327132-001 section2.5 p83 retains the virtualization facility. */
+    for (j = 0; j < count; j++)
+        if (f->operand[j].kind == CDISASM_IA64_OP_CR && (values[j] == 26 || values[j] == 27)) mask &= 25u;
+    return mask;
+}
 static int valid_operand(const cdisasm_ia64_form_operand *op)
 {
     unsigned i;
@@ -175,12 +190,38 @@ uint32_t CDISASM_CALL cdisasm_ia64_form_operand_rules(uint32_t form_id)
 {
     return form_id && form_id <= cdisasm_ia64_form_count() ? ia64_operand_rules[form_id - 1] : 0;
 }
+/* Intel SDM1 Rev2.3 Table3-3 p1:28, SDM2 Table3-3 pp2:29-30,
+ * SDM3 mov ar/cr pp3:172-176. These are encoding-static Illegal Operation
+ * conditions, independent of privilege, NaT, RSC mode and PSR.ic. Ignored
+ * ARs are deliberately legal on BOTH units (including M-unit AR112-127). */
+static int invalid_register_namespace(const cdisasm_ia64_form *f, const uint64_t *v)
+{
+    unsigned j;
+    if (!(ia64_operand_rules[f->id - 1] & CDISASM_IA64_OPERANDS_REGISTER_NAMESPACE)) return 0;
+    for (j = 0; j < f->operand_count; j++) {
+        uint64_t n = v[j];
+        if (f->operand[j].kind == CDISASM_IA64_OP_AR) {
+            int ignored = (n >= 48 && n <= 63) || (n >= 112 && n <= 127);
+            int m = n <= 7 || (n >= 16 && n <= 19) || n == 21 ||
+                    (n >= 24 && n <= 30) || n == 32 || n == 36 || n == 40 || n == 44 || n == 45;
+            int i = n >= 64 && n <= 66;
+            if (!ignored && !((m && f->units == CDISASM_IA64_UNIT_M) || (i && f->units == CDISASM_IA64_UNIT_I))) return 1;
+            if (j < f->destinations && n == 17) return 1; /* BSP is read-only. */
+        } else if (f->operand[j].kind == CDISASM_IA64_OP_CR) {
+            int defined = n <= 2 || n == 4 || n == 8 || n == 16 || n == 17 ||
+                          (n >= 19 && n <= 27) || (n >= 64 && n <= 74) || n == 80 || n == 81;
+            if (!defined || (j < f->destinations && (n == 65 || (n >= 68 && n <= 71)))) return 1;
+        }
+    }
+    return 0;
+}
 uint32_t CDISASM_CALL cdisasm_ia64_check_operands(uint32_t form_id, const uint64_t *v, size_t count, uint8_t qp)
 {
     uint64_t w, e;
     uint32_t rules, issues = 0;
     if (!cdisasm_ia64_form_encode(form_id, v, count, qp, &w, &e)) return CDISASM_IA64_OPERAND_BAD_VALUE;
     rules = ia64_operand_rules[form_id - 1];
+    if (invalid_register_namespace(&ia64_forms[form_id - 1], v)) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
     if (rules & CDISASM_IA64_OPERANDS_REGISTER_DESTINATION) {
         const cdisasm_ia64_form *f = &ia64_forms[form_id - 1];
         unsigned j;
@@ -196,6 +237,13 @@ uint32_t CDISASM_CALL cdisasm_ia64_check_operands(uint32_t form_id, const uint64
         uint64_t sof = v[3] + v[4]; /* checked for overflow by form_encode */
         if (qp || sof > 96 || v[5] > sof || !v[0] || (v[0] >= 32 && v[0] - 32 >= sof))
             issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+    }
+    /* Updating FP loads, stores and prefetches write their base GR too. */
+    if (rules & CDISASM_IA64_OPERANDS_BASE_UPDATE) {
+        const cdisasm_ia64_form *f = &ia64_forms[form_id - 1];
+        unsigned j;
+        for (j = 0; j < count; j++)
+            if (f->operand[j].kind == CDISASM_IA64_OP_MEMORY && !v[j]) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
     }
     /* Intel SDM3 ld p3:154: base update also writes r3. */
     if ((rules & CDISASM_IA64_OPERANDS_LOAD_UPDATE) && (!v[0] || !v[1] || v[0] == v[1]))
@@ -222,6 +270,7 @@ int CDISASM_CALL cdisasm_ia64_alias_expand(uint32_t alias_id, const uint64_t *va
     if (count != a->input_count || (count && !values)) return 0;
     for (j = 0; j < count; j++) {
         unsigned kind = a->input_kind[j];
+        if (values[j] > a->input_max[j]) return 0;
         if ((kind == CDISASM_IA64_OP_GR || kind == CDISASM_IA64_OP_FR || kind == CDISASM_IA64_OP_AR || kind == CDISASM_IA64_OP_CR) && values[j] > 127) return 0;
         if (kind == CDISASM_IA64_OP_PR && values[j] > 63) return 0;
         if (kind == CDISASM_IA64_OP_BR && values[j] > 7) return 0;
@@ -289,7 +338,14 @@ static void decode_operation(cdisasm_ia64_instruction *ins)
             if (o->kind == CDISASM_IA64_OP_ALLOC_OUT && j) v->value -= ins->operand[j - 1].value;
             if ((o->kind == CDISASM_IA64_OP_TARGET || o->kind == CDISASM_IA64_OP_TAG)) v->target = ins->bundle_address + v->value;
         }
-        ins->status = CDISASM_STATUS_OK;
+        {
+            uint64_t values[CDISASM_IA64_MAX_OPERANDS] = {0};
+            for (j = 0; j < f->operand_count; j++) values[j] = ins->operand[j].value;
+            ins->native_profile_mask = cdisasm_ia64_native_profiles(f->id, values, f->operand_count);
+            ins->status = (cdisasm_ia64_check_operands(f->id, values, f->operand_count, ins->qp) &
+                           (CDISASM_IA64_OPERAND_BAD_VALUE | CDISASM_IA64_OPERAND_BAD_RELATION))
+                              ? CDISASM_STATUS_INVALID_INSTRUCTION : CDISASM_STATUS_OK;
+        }
         return;
     }
 }
