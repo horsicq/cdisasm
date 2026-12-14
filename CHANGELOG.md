@@ -2,6 +2,9 @@
 
 ## 12.21.0 — 2026-11-29
 
+- Recheck the unpublished IA-64 release scope after Q1-Q3; retain the complete
+  operand/profile audit and unsupported-oracle gaps documented in IA64_COVERAGE.md.
+
 Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
 
 - Tighten IA-64 static operand decoding and assembly: enforce AR/CR namespaces,

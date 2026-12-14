@@ -252,3 +252,8 @@ operand-sensitive native-profile query gates CR.IIB0/1 to the architecture,
 9300 and 9500 profiles. Runtime-dependent faults remain outside static checks.
 GNU 2.47 also rejects all 625 unsupported catalog witnesses; no new witness
 credit is claimed. See IA64_COVERAGE.md for Q1's bounded legality evidence.
+
+Release scope rechecked on 2026-12-14: the Q1 catalog and static legality
+corrections above remain the implemented scope. The complete per-form and
+native-profile audits, 625 GNU form witnesses and two MLX alias witnesses
+remain open; later VB operand completion does not close IA-64 gaps.
