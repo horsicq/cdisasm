@@ -6451,7 +6451,8 @@ typedef enum a64_scalar_register_form {
     A64_SCALAR_REGISTER_ADD_SUB_CARRY,
     A64_SCALAR_REGISTER_CONDITIONAL_SELECT,
     A64_SCALAR_REGISTER_TWO_SOURCE,
-    A64_SCALAR_REGISTER_MULTIPLY_ADD
+    A64_SCALAR_REGISTER_MULTIPLY_ADD,
+    A64_SCALAR_REGISTER_MULTIPLY_LONG_ALIAS
 } a64_scalar_register_form;
 
 static a64_scalar_register_form classify_a64_scalar_register(uint32_t word)
@@ -6481,6 +6482,12 @@ static a64_scalar_register_form classify_a64_scalar_register(uint32_t word)
     }
     if ((word & UINT32_C(0x7fe00000)) == UINT32_C(0x1b000000)) {
         return A64_SCALAR_REGISTER_MULTIPLY_ADD;
+    }
+    /* SMADDL/SMSUBL/UMADDL/UMSUBL with Ra = XZR: the preferred aliases SMULL,
+     * SMNEGL, UMULL and UMNEGL. The generated path selects these aliases but
+     * has no operand recipe for them, so it reported them unsupported. */
+    if ((word & UINT32_C(0xff607c00)) == UINT32_C(0x9b207c00)) {
+        return A64_SCALAR_REGISTER_MULTIPLY_LONG_ALIAS;
     }
     return A64_SCALAR_REGISTER_NONE;
 }
@@ -6692,6 +6699,23 @@ static void decode_a64_multiply_add_extra(uint32_t word, cdisasm_arm_instruction
 }
 #endif
 
+#if USE_EXTRA_OPCODES
+static void decode_a64_multiply_long_alias_extra(uint32_t word, cdisasm_arm_instruction *instruction)
+{
+    int is_unsigned = (word & UINT32_C(0x00800000)) != 0u;
+    int subtract = (word & UINT32_C(0x00008000)) != 0u;
+    unsigned rm = (word >> 16) & 31u;
+    unsigned rn = (word >> 5) & 31u;
+    unsigned rd = word & 31u;
+
+    if (is_unsigned) instruction->name_id = subtract ? CDISASM_ARM_NAME_UMNEGL : CDISASM_ARM_NAME_UMULL;
+    else instruction->name_id = subtract ? CDISASM_ARM_NAME_SMNEGL : CDISASM_ARM_NAME_SMULL;
+    append_register(instruction, a64_reg(rd, 1, 0), 8u, CDISASM_OPERAND_ACCESS_WRITE);
+    append_register(instruction, a64_reg(rn, 0, 0), 4u, CDISASM_OPERAND_ACCESS_READ);
+    append_register(instruction, a64_reg(rm, 0, 0), 4u, CDISASM_OPERAND_ACCESS_READ);
+}
+#endif
+
 static cdisasm_status decode_a64_scalar_register_extra(uint32_t word, cdisasm_arm_instruction *instruction, cdisasm_arm_requirements *required_capabilities,
                                                        int *recognized)
 {
@@ -6720,6 +6744,7 @@ static cdisasm_status decode_a64_scalar_register_extra(uint32_t word, cdisasm_ar
         case A64_SCALAR_REGISTER_CONDITIONAL_SELECT: decode_a64_conditional_select_extra(word, instruction); break;
         case A64_SCALAR_REGISTER_TWO_SOURCE: decode_a64_two_source_extra(word, instruction); break;
         case A64_SCALAR_REGISTER_MULTIPLY_ADD: decode_a64_multiply_add_extra(word, instruction); break;
+        case A64_SCALAR_REGISTER_MULTIPLY_LONG_ALIAS: decode_a64_multiply_long_alias_extra(word, instruction); break;
         default: return CDISASM_STATUS_INTERNAL_ERROR;
     }
     cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8);

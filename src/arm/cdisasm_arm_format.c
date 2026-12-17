@@ -4796,7 +4796,10 @@ static int arm_valid_advsimd_widening_multiply_schema(const cdisasm_arm_instruct
     int scalar_exact_family =
         instruction->isa_id == CDISASM_ARM_ISA_A64 &&
         (((word & UINT32_C(0xff20fc00)) == UINT32_C(0x5e209000)) || ((word & UINT32_C(0xff20fc00)) == UINT32_C(0x5e20b000)) ||
-         ((word & UINT32_C(0xff20fc00)) == UINT32_C(0x5e20d000)) || (instruction->form_id >= UINT16_C(5819) && instruction->form_id <= UINT16_C(5821)));
+         ((word & UINT32_C(0xff20fc00)) == UINT32_C(0x5e20d000)) || (instruction->form_id >= UINT16_C(5819) && instruction->form_id <= UINT16_C(5821)) ||
+         /* SMULL/UMULL as the A64 SMADDL/UMADDL alias (Ra = XZR): general
+          * registers Xd, Wn, Wm, not the vector family these names share. */
+         ((word & UINT32_C(0xff607c00)) == UINT32_C(0x9b207c00)));
 
     /* The dedicated scalar validator above owns this disjoint encoding/form
      * namespace, including cross-form and malformed-size rejection. */
