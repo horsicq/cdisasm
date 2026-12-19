@@ -73,6 +73,7 @@ extern "C" {
 #define CDISASM_IA64_OPERANDS_REGISTER_DESTINATION 16u
 #define CDISASM_IA64_OPERANDS_REGISTER_NAMESPACE 32u
 #define CDISASM_IA64_OPERANDS_BASE_UPDATE 64u
+#define CDISASM_IA64_OPERANDS_PSR_MASK 128u
 #define CDISASM_IA64_OPERAND_BAD_VALUE 1u
 #define CDISASM_IA64_OPERAND_BAD_RELATION 2u
 #define CDISASM_IA64_OPERAND_NEEDS_STATE 4u
@@ -171,16 +172,23 @@ CDISASM_API int CDISASM_CALL cdisasm_ia64_form_encode(uint32_t form_id, const ui
                                                    uint64_t *word, uint64_t *extension);
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_form_operand_rules(uint32_t form_id);
 /* Native profile applicability for represented operand values. Refines form
- * metadata for operand-selected facilities (CR.IIB0/1 require 9300 or later).
- * Optional facilities remain conditional on form_required_cpuid4; this mask
- * does not assert their presence on every processor in a profile. This is not
- * a complete native-facility audit or execution-state check. */
+ * metadata for operand-selected facilities (CR.IIB0/1 and AR.RUC require 9300
+ * or later).
+ * Optional facilities remain conditional on required_cpuid4 and documented
+ * implementation-specific facilities (for example ITO/IIB); this mask
+ * does not assert their presence on every processor in a profile and does not
+ * check execution state. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_native_profiles(uint32_t form_id, const uint64_t *values, size_t count);
-/* Reviewed optional CPUID[4] bits required by this form: bit2 (ao) for
- * ld16/st16/cmp8xchg16. Zero for invalid IDs or no currently recorded requirement;
- * zero does not certify completion of the remaining facility audit. This query
- * never inspects the host CPU. SDM1 Table3-8; SDM3 ld/st/cmpxchg; I2 Table12-3. */
+/* Reviewed optional CPUID[4] bits required by this form: bit0 (lb) for brl,
+ * bit2 (ao) for ld16/st16/cmp8xchg16. Zero for invalid IDs or no recorded
+ * form-wide CPUID requirement; operand-selected and PAL-reported facilities are separate.
+ * This query never inspects the host CPU. SDM1 Table3-8; SDM3 brl/ld/st/cmpxchg; I2 Table12-3. */
 CDISASM_API uint64_t CDISASM_CALL cdisasm_ia64_form_required_cpuid4(uint32_t form_id);
+/* Operand-aware optional CPUID[4] requirements: includes form requirements and
+ * bit3 (ru) for M-unit AR.RUC (AR45). Zero for an unrepresentable operand list
+ * or no recorded CPUID requirement; not a validity/completeness certificate.
+ * No host query is performed. SDM1 Table3-8 p1:35; I9300 section2.2.3 p24. */
+CDISASM_API uint64_t CDISASM_CALL cdisasm_ia64_required_cpuid4(uint32_t form_id, const uint64_t *values, size_t count);
 
 /* Returns issue bits for representability and the explicitly exposed reviewed
  * rules only. Zero is NOT a complete legality certificate. Faulting operand
@@ -199,6 +207,15 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_check_operands(uint32_t form_id, 
  * placement; successful expansion is not a native-processor availability claim. */
 CDISASM_API int CDISASM_CALL cdisasm_ia64_alias_expand(uint32_t alias_id, const uint64_t *values, size_t count, uint8_t qp,
                                                     uint64_t *word, uint64_t *extension);
+/* Expand an alias to the canonical form's semantic operand values, with the
+ * same range checks as alias_expand. expanded_count must equal that form's
+ * operand_count; inputs/output may overlap and output is unchanged on failure.
+ * Unsigned cmp4 immediates additionally accept the upper uint32 notation from
+ * SDM3 Table2-18; canonical values remain sign-extended imm8. Decremented
+ * unsigned compare aliases reject source zero (Tables2-16/18). The distinct
+ * mathematical 2^64 endpoint cannot be represented by this uint64_t API. */
+CDISASM_API int CDISASM_CALL cdisasm_ia64_alias_expand_values(uint32_t alias_id, const uint64_t *values, size_t count, uint8_t qp,
+                                                           uint64_t *expanded, size_t expanded_count);
 /* Check static unit/slot/group/qp requirements only. slot is the logical start
  * (1 for an MLX operation, never its continuation at 2). previous_stop is 0/1
  * and describes the boundary before this bundle, including a stream-start

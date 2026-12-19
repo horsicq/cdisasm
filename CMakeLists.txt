@@ -7185,7 +7185,7 @@ endif()
 
 # IA64 development checks do not depend on retained MIPS evidence verification.
 if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
-    foreach(_ia64_test IN ITEMS test_ia64 test_ia64_catalog test_ia64_format_boundaries test_ia64_format_boundaries_a1)
+    foreach(_ia64_test IN ITEMS test_ia64 test_ia64_catalog test_ia64_format_boundaries test_ia64_format_boundaries_a1 test_ia64_format_boundaries_a2 test_ia64_format_boundaries_a3 test_ia64_format_boundaries_a4 test_ia64_format_boundaries_a5_f test_ia64_format_boundaries_a5_x test_ia64_format_boundaries_a5_mb test_ia64_topics_a6_namespaces test_ia64_alias_boundaries_a6)
         add_executable(cdisasm_${_ia64_test} tests/${_ia64_test}.c)
         target_compile_features(cdisasm_${_ia64_test} PRIVATE c_std_11)
         target_link_libraries(cdisasm_${_ia64_test} PRIVATE cdisasm)
@@ -7198,6 +7198,8 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py" --check)
         add_test(NAME cdisasm_ia64_named_inventory COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_named_inventory.py")
+        add_test(NAME cdisasm_ia64_alias_audit_a6 COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_alias_audit.py" --check)
         add_test(NAME cdisasm_ia64_audit_ledger COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_audit_ledger.py")
         add_test(NAME cdisasm_ia64_audit_fixture COMMAND "${Python3_EXECUTABLE}" -B
@@ -7207,6 +7209,27 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
             --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a1_i.json"
             --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a1_m.json"
             --output "${CMAKE_CURRENT_SOURCE_DIR}/tests/ia64_a1_manual.h" --check)
+        add_test(NAME cdisasm_ia64_audit_fixture_a2 COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_audit_fixture_header.py"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a2_m6_m15.json"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a2_m16_m25.json"
+            --output "${CMAKE_CURRENT_SOURCE_DIR}/tests/ia64_a2_manual.h" --check)
+        add_test(NAME cdisasm_ia64_audit_fixture_a3 COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_audit_fixture_header.py"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a3_m26_m35.json"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a3_m36_m45.json"
+            --output "${CMAKE_CURRENT_SOURCE_DIR}/tests/ia64_a3_manual.h" --check)
+        add_test(NAME cdisasm_ia64_audit_fixture_a4 COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_audit_fixture_header.py"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a4_mb.json"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a4_f.json"
+            --output "${CMAKE_CURRENT_SOURCE_DIR}/tests/ia64_a4_manual.h" --check)
+        foreach(_ia64_a5_batch IN ITEMS f x mb)
+            add_test(NAME cdisasm_ia64_audit_fixture_a5_${_ia64_a5_batch} COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_audit_fixture_header.py"
+                --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a5_${_ia64_a5_batch}.json"
+                --output "${CMAKE_CURRENT_SOURCE_DIR}/tests/ia64_a5_${_ia64_a5_batch}_manual.h" --check)
+        endforeach()
     endif()
 endif()
 

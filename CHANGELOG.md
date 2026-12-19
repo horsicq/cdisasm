@@ -2,23 +2,30 @@
 
 ## 12.21.0 — 2026-11-29
 
-- Recheck the unpublished IA-64 release scope after Q1-Q3; retain the complete
-  operand/profile audit and unsupported-oracle gaps documented in IA64_COVERAGE.md.
+- Complete the A0–A6 IA-64 static encoding/native-profile review under D1–D8:
+  123 formats, 2,812 recipes, 485 aliases and six topics; all 129 ledger items
+  complete, zero pending. Full-scope static/manual acceptance passes. The
+  separate complete GNU witness gate retains 625 catalog and two alias gaps.
+- Correct ignored-field masks, PSR immediate masks and br.ia predication;
+  refine optional/native facilities and expose operand-aware CPUID requirements.
+  Add checked shared alias expansion, enforce imm21 for generic MLX aliases,
+  reject zero in unsigned decrement aliases and preserve the cmp4 2^32 endpoint.
+  Existing form identities and canonical encodings remain stable.
 
 Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
 
 - Tighten IA-64 static operand decoding and assembly: enforce AR/CR namespaces,
   legal units, read-only writes and write-back base restrictions; refine IIB0/1
   native availability. Add checked nop.i/break.i MLX compatibility aliases.
-  Preserve runtime-state and unfinished per-form/profile audit limitations.
+  Runtime-state and dependency scheduling remain outside static checks.
 - Add an experimental IA-64 complete-bundle decoder: 2,812 recipes across all
   123 inventoried formats, 485 aliases, 18 operand symbols, five profiles,
   and a public slot/cursor API.
   Generic decoding consumes 16 bytes and returns all logical instructions.
   An independent census covers 2,686 named forms. Exact formatting retains
   recipe identity and ignored bits; checked recipe/alias encoding and static
-  operand/placement helpers are available. Complete per-form legality and
-  native-profile audits remain unfinished. See IA64_COVERAGE.md.
+  operand/placement helpers are available. Manual review is complete; GNU
+  witness coverage and hardware execution remain separate limits. See IA64_COVERAGE.md.
   xxasm 0.9.0 and CXAsm now consume these public recipes for IA-64 assembly,
   including exact selectors and explicit/automatic bundles.
 - Correct PPC lswx destination/base/index legality while preserving documented

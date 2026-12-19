@@ -105,13 +105,30 @@ uint32_t CDISASM_CALL cdisasm_ia64_native_profiles(uint32_t form_id, const uint6
     mask = f->native_profile_mask;
     /* Intel 9300 323602-001 section2.5 p26: CR26/27 are NEW IIB registers.
      * I9500 327132-001 section2.5 p83 retains the virtualization facility. */
-    for (j = 0; j < count; j++)
+    for (j = 0; j < count; j++) {
         if (f->operand[j].kind == CDISASM_IA64_OP_CR && (values[j] == 26 || values[j] == 27)) mask &= 25u;
+        /* I9300 323602-001 section2.2.3 p24: first implementation of RUC.
+         * SDM1 Table3-8 p1:35 additionally conditions AR45 on CPUID[4].ru. */
+        if (f->units == CDISASM_IA64_UNIT_M && f->operand[j].kind == CDISASM_IA64_OP_AR && values[j] == 45) mask &= 25u;
+    }
     return mask;
 }
 uint64_t CDISASM_CALL cdisasm_ia64_form_required_cpuid4(uint32_t form_id)
 {
     return form_id && form_id <= cdisasm_ia64_form_count() ? ia64_required_cpuid4[form_id - 1] : 0;
+}
+uint64_t CDISASM_CALL cdisasm_ia64_required_cpuid4(uint32_t form_id, const uint64_t *values, size_t count)
+{
+    const cdisasm_ia64_form *f;
+    uint64_t w, e, required;
+    unsigned j;
+    if (!cdisasm_ia64_form_encode(form_id, values, count, 0, &w, &e)) return 0;
+    f = &ia64_forms[form_id - 1];
+    required = ia64_required_cpuid4[form_id - 1];
+    /* SDM1 Rev2.3 pp1:32,1:35: AR.RUC is reserved when CPUID[4].ru=0. */
+    for (j = 0; j < count; j++)
+        if (f->units == CDISASM_IA64_UNIT_M && f->operand[j].kind == CDISASM_IA64_OP_AR && values[j] == 45) required |= UINT64_C(8);
+    return required;
 }
 static int valid_operand(const cdisasm_ia64_form_operand *op)
 {
@@ -225,6 +242,10 @@ uint32_t CDISASM_CALL cdisasm_ia64_check_operands(uint32_t form_id, const uint64
     uint32_t rules, issues = 0;
     if (!cdisasm_ia64_form_encode(form_id, v, count, qp, &w, &e)) return CDISASM_IA64_OPERAND_BAD_VALUE;
     rules = ia64_operand_rules[form_id - 1];
+    /* SDM3 br p3:21 and alloc p3:16: these encodings require PR0.
+     * This is a static predicate-index rule, independent of predicate state. */
+    if (qp && (ia64_forms[form_id - 1].requirements & CDISASM_IA64_REQUIRE_QP0))
+        issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
     if (invalid_register_namespace(&ia64_forms[form_id - 1], v)) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
     if (rules & CDISASM_IA64_OPERANDS_REGISTER_DESTINATION) {
         const cdisasm_ia64_form *f = &ia64_forms[form_id - 1];
@@ -259,19 +280,33 @@ uint32_t CDISASM_CALL cdisasm_ia64_check_operands(uint32_t form_id, const uint64
         else if (!((v[0] ^ v[1]) & 1u)) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
     }
     if ((rules & CDISASM_IA64_OPERANDS_PREDICATE_PAIR) && v[0] == v[1]) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+    if (rules & CDISASM_IA64_OPERANDS_PSR_MASK) {
+        const cdisasm_ia64_form *f = &ia64_forms[form_id - 1];
+        /* SDM2 Rev2.3 Table3-2 pp2:24-26; SDM3 rum p3:241, sum p3:257,
+         * rsm pp3:239-240, ssm p3:250. The immediate is a static PSR mask;
+         * register-sourced mov psr values remain runtime state. */
+        uint64_t allowed = (equal_name(f->name, "sum") || equal_name(f->name, "rum"))
+                               ? UINT64_C(0x3e) : UINT64_C(0xfee03e);
+        if (v[0] & ~allowed) issues |= CDISASM_IA64_OPERAND_BAD_RELATION;
+    }
     return issues;
 }
-int CDISASM_CALL cdisasm_ia64_alias_expand(uint32_t alias_id, const uint64_t *values, size_t count, uint8_t qp,
-                                         uint64_t *word, uint64_t *extension)
+/* SDM3 Tables2-16/18 pp3:40/43 distinguish the source unsigned compare
+ * constants from the canonical sign-extended imm8. Decremented unsigned
+ * comparisons exclude zero; uint64_t cannot represent the distinct 2^64
+ * endpoint. cmp4 also admits the explicitly documented upper uint32 range. */
+int CDISASM_CALL cdisasm_ia64_alias_expand_values(uint32_t alias_id, const uint64_t *values, size_t count, uint8_t qp,
+                                                uint64_t *expanded, size_t expanded_count)
 {
     const cdisasm_ia64_alias *a;
     const cdisasm_ia64_form *f;
-    uint64_t expanded[CDISASM_IA64_MAX_OPERANDS];
+    uint64_t result[CDISASM_IA64_MAX_OPERANDS], w, e;
     unsigned j;
+    int unsigned_compare, compare32;
     if (!alias_id || alias_id > cdisasm_ia64_alias_count()) return 0;
     a = &ia64_aliases[alias_id - 1];
     f = &ia64_forms[a->form_id - 1];
-    if (count != a->input_count || (count && !values)) return 0;
+    if (count != a->input_count || (count && !values) || expanded_count != f->operand_count || (expanded_count && !expanded)) return 0;
     for (j = 0; j < count; j++) {
         unsigned kind = a->input_kind[j];
         if (values[j] > a->input_max[j]) return 0;
@@ -279,11 +314,30 @@ int CDISASM_CALL cdisasm_ia64_alias_expand(uint32_t alias_id, const uint64_t *va
         if (kind == CDISASM_IA64_OP_PR && values[j] > 63) return 0;
         if (kind == CDISASM_IA64_OP_BR && values[j] > 7) return 0;
     }
+    compare32 = !strcmp(f->format, "A8") && (!strcmp(f->name, "cmp4.ltu") || !strcmp(f->name, "cmp4.ltu.unc"));
+    unsigned_compare = compare32 || (!strcmp(f->format, "A8") && (!strcmp(f->name, "cmp.ltu") || !strcmp(f->name, "cmp.ltu.unc")));
+    if (unsigned_compare && a->operand[2].offset == -1 && a->operand[2].input >= 0 && !values[(unsigned)a->operand[2].input]) return 0;
     for (j = 0; j < f->operand_count; j++) {
         const cdisasm_ia64_alias_operand *m = &a->operand[j];
         uint64_t v = m->input < 0 ? 0 : values[(unsigned)m->input];
-        expanded[j] = v * (uint64_t)(int64_t)m->scale + (uint64_t)(int64_t)m->offset;
+        result[j] = v * (uint64_t)(int64_t)m->scale + (uint64_t)(int64_t)m->offset;
     }
+    if (compare32 && result[2] >= UINT64_C(0x80000000) && result[2] <= UINT64_C(0xffffffff))
+        result[2] |= UINT64_C(0xffffffff00000000);
+    if (!cdisasm_ia64_form_encode(a->form_id, result, f->operand_count, qp, &w, &e)) return 0;
+    if (expanded_count) memcpy(expanded, result, expanded_count * sizeof(*expanded));
+    return 1;
+}
+int CDISASM_CALL cdisasm_ia64_alias_expand(uint32_t alias_id, const uint64_t *values, size_t count, uint8_t qp,
+                                         uint64_t *word, uint64_t *extension)
+{
+    const cdisasm_ia64_alias *a;
+    const cdisasm_ia64_form *f;
+    uint64_t expanded[CDISASM_IA64_MAX_OPERANDS];
+    if (!alias_id || alias_id > cdisasm_ia64_alias_count()) return 0;
+    a = &ia64_aliases[alias_id - 1];
+    f = &ia64_forms[a->form_id - 1];
+    if (!cdisasm_ia64_alias_expand_values(alias_id, values, count, qp, expanded, f->operand_count)) return 0;
     return cdisasm_ia64_form_encode(a->form_id, expanded, f->operand_count, qp, word, extension);
 }
 uint64_t CDISASM_CALL cdisasm_ia64_form_ignored_mask(const cdisasm_ia64_form *form, unsigned word)
