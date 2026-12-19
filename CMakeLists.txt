@@ -7185,7 +7185,7 @@ endif()
 
 # IA64 development checks do not depend on retained MIPS evidence verification.
 if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
-    foreach(_ia64_test IN ITEMS test_ia64 test_ia64_catalog)
+    foreach(_ia64_test IN ITEMS test_ia64 test_ia64_catalog test_ia64_format_boundaries test_ia64_format_boundaries_a1)
         add_executable(cdisasm_${_ia64_test} tests/${_ia64_test}.c)
         target_compile_features(cdisasm_${_ia64_test} PRIVATE c_std_11)
         target_link_libraries(cdisasm_${_ia64_test} PRIVATE cdisasm)
@@ -7198,6 +7198,15 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py" --check)
         add_test(NAME cdisasm_ia64_named_inventory COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_named_inventory.py")
+        add_test(NAME cdisasm_ia64_audit_ledger COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_audit_ledger.py")
+        add_test(NAME cdisasm_ia64_audit_fixture COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_audit_fixture_header.py" --check)
+        add_test(NAME cdisasm_ia64_audit_fixture_a1 COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_audit_fixture_header.py"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a1_i.json"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tools/data/ia64/format_audit_a1_m.json"
+            --output "${CMAKE_CURRENT_SOURCE_DIR}/tests/ia64_a1_manual.h" --check)
     endif()
 endif()
 

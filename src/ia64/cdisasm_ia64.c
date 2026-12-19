@@ -109,6 +109,10 @@ uint32_t CDISASM_CALL cdisasm_ia64_native_profiles(uint32_t form_id, const uint6
         if (f->operand[j].kind == CDISASM_IA64_OP_CR && (values[j] == 26 || values[j] == 27)) mask &= 25u;
     return mask;
 }
+uint64_t CDISASM_CALL cdisasm_ia64_form_required_cpuid4(uint32_t form_id)
+{
+    return form_id && form_id <= cdisasm_ia64_form_count() ? ia64_required_cpuid4[form_id - 1] : 0;
+}
 static int valid_operand(const cdisasm_ia64_form_operand *op)
 {
     unsigned i;
@@ -314,7 +318,10 @@ static void decode_operation(cdisasm_ia64_instruction *ins)
     unsigned unit = ins->unit == 1 ? 0 : ins->unit == 2 ? 1 : ins->unit == 4 ? 2 : ins->unit == 8 ? 3 : 4;
     const uint16_t *bucket = ia64_dispatch[unit][ins->word >> 37];
     unsigned i, j;
-    ins->status = CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
+    /* SDM3 Chapter 4 pp3:299-300: unassigned opcode extensions and invalid
+     * constant fields are illegal encodings in the supported vocabulary.
+     * Keep their raw words for diagnostics, just as for operand illegality. */
+    ins->status = CDISASM_STATUS_INVALID_INSTRUCTION;
     for (i = 0; i < bucket[1]; i++) {
         const cdisasm_ia64_form *f = &ia64_forms[ia64_dispatch_indices[bucket[0] + i]];
         if ((ins->word & f->mask) != f->match || (ins->extension & f->extension_mask) != f->extension_match) continue;

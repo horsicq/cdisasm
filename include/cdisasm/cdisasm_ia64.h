@@ -170,10 +170,17 @@ CDISASM_API const cdisasm_ia64_symbol *CDISASM_CALL cdisasm_ia64_symbols(void);
 CDISASM_API int CDISASM_CALL cdisasm_ia64_form_encode(uint32_t form_id, const uint64_t *values, size_t count, uint8_t qp,
                                                    uint64_t *word, uint64_t *extension);
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_form_operand_rules(uint32_t form_id);
-/* Native profile mask for represented operand values. Refines form metadata
- * for operand-selected facilities (CR.IIB0/1 require 9300 or later). This is
- * not a complete native-facility audit or execution-state check. */
+/* Native profile applicability for represented operand values. Refines form
+ * metadata for operand-selected facilities (CR.IIB0/1 require 9300 or later).
+ * Optional facilities remain conditional on form_required_cpuid4; this mask
+ * does not assert their presence on every processor in a profile. This is not
+ * a complete native-facility audit or execution-state check. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_native_profiles(uint32_t form_id, const uint64_t *values, size_t count);
+/* Reviewed optional CPUID[4] bits required by this form: bit2 (ao) for
+ * ld16/st16/cmp8xchg16. Zero for invalid IDs or no currently recorded requirement;
+ * zero does not certify completion of the remaining facility audit. This query
+ * never inspects the host CPU. SDM1 Table3-8; SDM3 ld/st/cmpxchg; I2 Table12-3. */
+CDISASM_API uint64_t CDISASM_CALL cdisasm_ia64_form_required_cpuid4(uint32_t form_id);
 
 /* Returns issue bits for representability and the explicitly exposed reviewed
  * rules only. Zero is NOT a complete legality certificate. Faulting operand
