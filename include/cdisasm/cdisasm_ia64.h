@@ -241,6 +241,26 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
 
 /* Additive instruction-group dependency analysis. This does not execute code,
  * change decoded bundles, infer branch outcomes, or certify full legality.
+ * Current evaluator: explicit GR/FR/PR/BR/AR accesses, load/store address
+ * updates, check-load bypasses, predicate masks and AND/OR compare exceptions,
+ * selected frame effects and all 32 AR resource rows using compiled manual
+ * classes: implicit BSP/BSPSTORE/RNAT/RSC accesses, indexed K/ignored ranges,
+ * UNAT-bit overlap, and ten FPSR controls/flags/traps/rv resources. Unknown
+ * spill/fill address-bit equality remains possible; whole-UNAT overlap is known.
+ * FPSR flag accumulation, symmetric clear/write conflicts, sf0 cross-field
+ * readers and qualifying predicates follow SDM3 Tables5-2/5-3 pp3:375,383.
+ * Compiling the complete class inventory does not implement every resource or
+ * numbered rule. PSR/CR group-boundary rows now use these tables, including
+ * PSR immediate masks, low/high FR selection, banked GR accesses, independent
+ * IIB/LRR instances and implicit IRR writes. DATA/INSTR/SC rows are not
+ * stop requirements and remain unevaluated; GPTA is unresolved. DBR/IBR/PKR/
+ * PMC/PMD/RR group rows use Rules3/6: r0 selects entry zero, identical unchanged
+ * index GRs prove overlap, and other index equality remains possible. GR writes
+ * and frame/bank remapping invalidate identity proofs. Translation group rows
+ * (DTC/DTR/ITC/ITR and their LIMIT resources) and InService RAW are evaluated.
+ * DAHR, other indirect effects, RSE state and full serialization remain incomplete.
+ * EVERY nonempty report carries INCOMPLETE and counts
+ * each analyzed instruction in unsupported. No report certifies DV freedom.
  * Resource IDs identify rows of the independently transcribed SDM3 Chapter5
  * tables. Use dependency_resource_name rather than persisting the numeric ID.
  * A report with INCOMPLETE is expressly not a dependency-free certificate. */
@@ -274,9 +294,11 @@ typedef struct cdisasm_ia64_dependency {
 typedef void (CDISASM_CALL *cdisasm_ia64_dependency_callback)(const cdisasm_ia64_dependency *dependency, void *user);
 typedef struct cdisasm_ia64_dependency_options {
     /* Optional bundle_count*3 array: EFFECT_FALSE/TRUE/UNKNOWN. Entries for
-     * non-branches and MLX continuation slots must be UNKNOWN. A taken branch
+     * non-branches, brl and MLX continuation slots must be UNKNOWN. A taken short branch
      * ends a group. STOP dependencies still require an actual stop. NULL
      * conservatively follows the supplied sequence without branch boundaries.
+     * A taken branch skips remaining records in its containing bundle. brl is
+     * explicitly not a group boundary without a stop (SDM1 section3.4 p1:40).
      * The supplied bundles are a path; after a known taken branch, subsequent
      * bundles describe its destination, not unreachable fall-through code. */
     const uint8_t *branch_taken;
@@ -295,10 +317,22 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_dependency_resource_count(void);
 CDISASM_API const char *CDISASM_CALL cdisasm_ia64_dependency_resource_name(uint32_t resource_id);
 /* Reports each violating instruction-pair/resource/index/kind once, retaining
  * the strongest applicable table semantics. Definite means both accesses are
- * known enabled; possible means a predicate or indirect index is unresolved.
- * Only dependencies within stop-delimited groups are checked; DATA/INSTR
- * serialization across groups remains explicitly incomplete. Empty input is
- * valid. Structural argument failures leave report unchanged. Callback/user
+ * known enabled and resource overlap is proved; possible means a predicate or
+ * resource overlap is unresolved. An unknown numeric index can still overlap
+ * definitely when both accesses use the same unchanged index GR.
+ * Ordinary hazards are checked within groups; the PR63 WAR rule requires an
+ * actual stop even across taken branches. DATA/INSTR/special serialization
+ * is not evaluated, including within a group. Empty input is
+ * valid. Ordered projections (logical_count 1..3) of decoded bundle records
+ * are accepted; instruction stop_after is authoritative and bytes/template are
+ * not re-decoded. resource_index is the architectural register number for GR,
+ * FR, PR and BR, the architectural index for AR[K]/ignored ARs and CR[IIB]/
+ * CR[IRR]/CR[LRR] instances, zero for singleton resources,
+ * and UINT32_MAX for UNAT when its dynamic bit index is unavailable. For
+ * DBR/IBR/PKR/PMC/PMD/RR, resource_index is zero when either access selects r0
+ * and otherwise UINT32_MAX. It is never the encoded index GR number. No
+ * nonzero GR values are inferred or supplied by this API.
+ * Structural argument failures leave report unchanged. Callback/user
  * may be NULL; callback cannot cancel the scan. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_analyze_dependencies(const cdisasm_ia64_bundle *bundles, size_t bundle_count,
                                                                  const cdisasm_ia64_dependency_options *options,

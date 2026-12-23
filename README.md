@@ -33,6 +33,22 @@ acceptance. Runtime state, dependency scheduling and hardware execution are
 outside that acceptance; 9000/9100/9700 profiles are not advertised. The 2^64
 unsigned compare-alias source endpoint exceeds the current operand API.
 
+The additive IA-64 dependency API analyzes ordered decoded bundles, reporting
+instruction pairs, resources, RAW/WAW/the PR63 WAR rule, and definite versus
+possible violations. It evaluates explicit register accesses and all 32 AR
+resource rows, including ten FPSR subresources and implicit frame-register
+accesses, plus PSR/CR group-boundary rows from the generated 119-resource manual
+inventory. Mask bits, FR banks and independent CR instances are checked.
+DBR/IBR/PKR/PMC/PMD/RR group dependencies distinguish proved index overlap
+from possible overlap; translation group resources and InService RAW are
+also evaluated. DAHR and full RSE/frame effects remain incomplete.
+DATA/INSTR/special serialization and the unresolved GPTA selector remain outside
+that evaluation. Compiled classes preserve the literal tables with separately
+cited instruction-page and resource-row corrections.
+Every nonempty report explicitly returns
+`CDISASM_IA64_DEP_INCOMPLETE`. See `cdisasm_ia64.h` for the supported rules,
+predicate inputs, branch outcomes and remaining implicit-resource limitations.
+
 For CPU profiles, decoding behavior, coverage and known limitations, see
 [architecture coverage](docs/architecture-coverage.md). Additional details are
 available for [IA-64](IA64_COVERAGE.md), [PowerPC](PPC_COVERAGE.md) and

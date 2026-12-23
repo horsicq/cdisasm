@@ -385,7 +385,7 @@ if(USE_ARCH_M680X)
     list(APPEND _cdisasm_sources src/m680x/cdisasm_m680x.c)
 endif()
 if(USE_ARCH_IA64)
-    list(APPEND _cdisasm_sources src/ia64/cdisasm_ia64.c src/ia64/cdisasm_ia64_state.c)
+    list(APPEND _cdisasm_sources src/ia64/cdisasm_ia64.c src/ia64/cdisasm_ia64_state.c src/ia64/cdisasm_ia64_dependencies.c)
 endif()
 if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
     if(USE_ARCH_PPC)
@@ -7185,7 +7185,7 @@ endif()
 
 # IA64 development checks do not depend on retained MIPS evidence verification.
 if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
-    foreach(_ia64_test IN ITEMS test_ia64 test_ia64_state test_ia64_catalog test_ia64_format_boundaries test_ia64_format_boundaries_a1 test_ia64_format_boundaries_a2 test_ia64_format_boundaries_a3 test_ia64_format_boundaries_a4 test_ia64_format_boundaries_a5_f test_ia64_format_boundaries_a5_x test_ia64_format_boundaries_a5_mb test_ia64_topics_a6_namespaces test_ia64_alias_boundaries_a6)
+    foreach(_ia64_test IN ITEMS test_ia64 test_ia64_state test_ia64_dependencies test_ia64_dependency_match test_ia64_catalog test_ia64_format_boundaries test_ia64_format_boundaries_a1 test_ia64_format_boundaries_a2 test_ia64_format_boundaries_a3 test_ia64_format_boundaries_a4 test_ia64_format_boundaries_a5_f test_ia64_format_boundaries_a5_x test_ia64_format_boundaries_a5_mb test_ia64_topics_a6_namespaces test_ia64_alias_boundaries_a6)
         add_executable(cdisasm_${_ia64_test} tests/${_ia64_test}.c)
         target_compile_features(cdisasm_${_ia64_test} PRIVATE c_std_11)
         target_link_libraries(cdisasm_${_ia64_test} PRIVATE cdisasm)
@@ -7196,6 +7196,10 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
     if(Python3_Interpreter_FOUND)
         add_test(NAME cdisasm_ia64_generated COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py" --check)
+        add_test(NAME cdisasm_ia64_dependencies_generated COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64_dependencies.py" --check)
+        add_test(NAME cdisasm_ia64_dependency_compiler COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/test_ia64_dependency_compiler.py")
         add_test(NAME cdisasm_ia64_named_inventory COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_named_inventory.py")
         add_test(NAME cdisasm_ia64_alias_audit_a6 COMMAND "${Python3_EXECUTABLE}" -B
