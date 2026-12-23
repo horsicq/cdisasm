@@ -150,6 +150,93 @@ typedef struct cdisasm_ia64_cursor {
     uint8_t slot;
 } cdisasm_ia64_cursor;
 
+/* Optional caller-supplied CFM. sor is a REGISTER COUNT (8 * the encoded
+ * CFM.sor field), not the four-bit field. This layer never changes decoding.
+ * A usable context has sof<=96, sol<=sof, sor<=sof and sor divisible by eight.
+ * Active rename bases must be normalized: rrb_gr<sor when sor!=0, rrb_fr<96,
+ * rrb_pr<48. With sor==0, any seven-bit rrb_gr is retained but not used to map
+ * or rotate GRs. BAD_FRAME is an API context error, not a hardware-fault claim
+ * about non-normalized RRB values. SDM1 Rev2.3 3.1.7, 4.1 and 4.6. */
+typedef struct cdisasm_ia64_frame {
+    uint32_t sof, sol, sor, rrb_gr, rrb_fr, rrb_pr;
+} cdisasm_ia64_frame;
+#define CDISASM_IA64_STATE_BAD_ARGUMENT 1u
+#define CDISASM_IA64_STATE_BAD_FRAME 2u
+#define CDISASM_IA64_STATE_BAD_INSTRUCTION 4u
+#define CDISASM_IA64_STATE_OUT_OF_FRAME 8u
+#define CDISASM_IA64_STATE_ALLOC_ROTATION 16u
+#define CDISASM_IA64_STATE_ALLOC_GROUP 32u
+#define CDISASM_IA64_STATE_FP_BANK 64u
+#define CDISASM_IA64_STATE_NEEDS_GROUP 128u
+#define CDISASM_IA64_STATE_NEEDS_EFFECT 256u
+#define CDISASM_IA64_STATE_STATIC_OPERANDS 512u
+#define CDISASM_IA64_REGISTER_PRESENT 1u
+#define CDISASM_IA64_REGISTER_ROTATING 2u
+#define CDISASM_IA64_REGISTER_OUT_OF_FRAME 4u
+typedef struct cdisasm_ia64_register_state {
+    uint32_t flags, logical_register, physical_register;
+} cdisasm_ia64_register_state;
+/* The caller carries alloc_seen across bundle boundaries until a stop. A
+ * group containing alloc uses the new frame for alloc and following operands.
+ * template_value/previous_stop describe the containing bundle and its incoming
+ * boundary; previous_stop is also true at a known procedure/stream start. */
+typedef struct cdisasm_ia64_group_context {
+    uint8_t template_value, previous_stop, alloc_seen;
+} cdisasm_ia64_group_context;
+typedef struct cdisasm_ia64_frame_report {
+    uint32_t issues, static_issues;
+    uint8_t operand_count;
+    cdisasm_ia64_register_state operand[CDISASM_IA64_MAX_OPERANDS], qp;
+} cdisasm_ia64_frame_report;
+/* Effect decisions are explicit: FALSE/TRUE/UNKNOWN. loop_rotate is the
+ * decision to rotate, NOT the branch-taken decision (EC==1 still rotates).
+ * saved_frame supplies PFS.pfm for a normal br.ret. No LC/EC/PR, RSE spill/fill,
+ * NaT, privilege or PSR/RSC execution semantics are evaluated here. */
+#define CDISASM_IA64_EFFECT_FALSE 0u
+#define CDISASM_IA64_EFFECT_TRUE 1u
+#define CDISASM_IA64_EFFECT_UNKNOWN 2u
+typedef struct cdisasm_ia64_frame_effect {
+    uint8_t predicate, loop_rotate;
+    const cdisasm_ia64_frame *saved_frame;
+    const cdisasm_ia64_group_context *group;
+} cdisasm_ia64_frame_effect;
+
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_frame_validate(const cdisasm_ia64_frame *frame);
+/* GR results are de-rotated indices within the current frame, not absolute RSE
+ * physical-register indices: the latter need implementation-specific RSE state.
+ * FR/PR results are physical register numbers. MEMORY and indirect-register
+ * operands map their GR address/index register. Other operand kinds have no
+ * register and produce a zero result. Bounds use the logical GR number.
+ * Out-of-frame reads are undefined; writes raise Illegal Operation (SDM1
+ * 4.1.1 p1:48, SDM2 p2:192). Both are reported without evaluating predicates.
+ * Returns issue bits; output changes only on success or OUT_OF_FRAME. */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_frame_map_register(const cdisasm_ia64_frame *frame, uint8_t kind,
+                                                               uint64_t number, cdisasm_ia64_register_state *result);
+/* Checks represented operands assuming access occurs. Reports qualifying PR
+ * rotation as well. alloc is checked against the old frame but its destination
+ * maps in the NEW frame. Optional group metadata checks alloc placement and
+ * the restricted followers in SDM1 3.4.1 p1:42. NULL group reports NEEDS_GROUP
+ * for alloc; no general dependency analysis is performed. Mixed FP load pairs
+ * use physical parity (SDM3 pp3:161-162). Structural argument failures leave
+ * report unchanged; otherwise return equals report->issues. */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_check_frame(const cdisasm_ia64_instruction *instruction,
+                                                        const cdisasm_ia64_frame *frame,
+                                                        const cdisasm_ia64_group_context *group,
+                                                        cdisasm_ia64_frame_report *report);
+/* Apply alloc, br.call/brl.call, normal br.ret, clrrrb[.pr], cover or software-
+ * pipelined branch CFM effects. Callers must supply predicate/rotation/return
+ * state when relevant; NULL effect means UNKNOWN decisions and no group.
+ * Missing group information for alloc is NEEDS_GROUP and does not apply it.
+ * check_frame's access reports are conservative and separate: predicated-off
+ * operations can have no effect. Any returned issue leaves frame and saved_out
+ * unchanged. On an executed call only, optional saved_out receives the old CFM;
+ * it must not alias frame. Other successful instructions leave saved_out alone.
+ * Unsupported frame-changing instructions (rfi, br.ia) return NEEDS_EFFECT. */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_instruction *instruction,
+                                                        cdisasm_ia64_frame *frame,
+                                                        const cdisasm_ia64_frame_effect *effect,
+                                                        cdisasm_ia64_frame *saved_out);
+
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_profile_count(void);
 CDISASM_API const cdisasm_ia64_profile *CDISASM_CALL cdisasm_ia64_profiles(void);
 CDISASM_API const char *CDISASM_CALL cdisasm_ia64_cpu_name(cdisasm_cpu_id cpu);
