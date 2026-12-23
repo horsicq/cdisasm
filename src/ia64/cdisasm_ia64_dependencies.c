@@ -180,7 +180,7 @@ static int dep_is_table_resource(uint32_t resource)
     return dep_is_ar(resource) || ia64_dependency_indirect_selectors[resource].kind ||
            (resource >= IA64_DEP_RESOURCE_DTC && resource <= IA64_DEP_RESOURCE_DTR) ||
            (resource >= IA64_DEP_RESOURCE_ITC && resource <= IA64_DEP_RESOURCE_ITR) ||
-           resource == IA64_DEP_RESOURCE_INSERVICE || resource == IA64_DEP_RESOURCE_DAHR ||
+           resource == IA64_DEP_RESOURCE_INSERVICE || resource == IA64_DEP_RESOURCE_DAHR || resource == IA64_DEP_RESOURCE_RSE ||
            (resource >= IA64_DEP_RESOURCE_CR_CMCV && resource <= IA64_DEP_RESOURCE_CR_RESERVED) ||
            (resource >= IA64_DEP_RESOURCE_PSR_AC && resource <= IA64_DEP_RESOURCE_PSR_VM);
 }
@@ -190,14 +190,39 @@ typedef struct dep_table_rule_context {
     unsigned mode;
 } dep_table_rule_context;
 
+static int dep_rse_component(const cdisasm_ia64_instruction *ins, const cdisasm_ia64_form *form,
+                             uint32_t component, unsigned mode)
+{
+    size_t i;
+    if (component >= IA64_DEPENDENCY_RSE_COMPONENT_COUNT) return IA64_DEP_MATCH_PENDING;
+    for (i = 0; i < IA64_DEPENDENCY_RSE_MEMBERSHIP_COUNT; ++i) {
+        const ia64_dependency_rse_membership *member = &ia64_dependency_rse_memberships[i];
+        uint32_t mask = mode == DEP_READ ? member->reads : member->writes;
+        if ((mask & (UINT32_C(1) << component)) &&
+            ia64_dep_expression_applies(member->expression, ins, form) == IA64_DEP_MATCH_YES)
+            return IA64_DEP_MATCH_YES;
+    }
+    /* A missing positive membership is unresolved, not proof of disjointness.
+     * The public report remains INCOMPLETE for every analyzed instruction. */
+    return IA64_DEP_MATCH_PENDING;
+}
+
 static int dep_table_rule(uint32_t rules, const cdisasm_ia64_instruction *ins,
                        const cdisasm_ia64_form *form, void *user)
 {
     const dep_table_rule_context *context = (const dep_table_rule_context *)user;
     unsigned i;
     uint32_t supported = UINT32_C(1) | (UINT32_C(1) << 2) | (UINT32_C(1) << 5) | (UINT32_C(1) << 6) | (UINT32_C(1) << 7) |
-                         (UINT32_C(1) << 8) | (UINT32_C(1) << 9) | (UINT32_C(1) << 10);
+                         (UINT32_C(1) << 8) | (UINT32_C(1) << 9) | (UINT32_C(1) << 10) | (UINT32_C(1) << 13);
     if (rules & ~supported) return IA64_DEP_MATCH_PENDING;
+    /* Rule14 requires the same individual hidden RSE component on both sides.
+     * SDM3 p3:388 / SDM-U p280. Generated, cited memberships are a positive
+     * subset; generic rse-reader/writer membership alone never proves overlap. */
+    if (rules & (UINT32_C(1) << 13)) {
+        if (context->resource != IA64_DEP_RESOURCE_RSE) return IA64_DEP_MATCH_PENDING;
+        if (dep_rse_component(ins, form, context->index, context->mode) != IA64_DEP_MATCH_YES)
+            return IA64_DEP_MATCH_PENDING;
+    }
     /* Rules apply only along the matching expression path (section5.3.5).
      * Rule1 selects an actual explicit register, never a containing file. */
     if (rules & UINT32_C(1)) {
@@ -305,7 +330,8 @@ static void dep_table_accesses(const dep_node *node, dep_access *access, size_t 
     size_t i;
     for (i = 0; i < IA64_DEPENDENCY_ROW_COUNT; ++i) {
         const ia64_dependency_row *row = &ia64_dependency_rows[i];
-        uint32_t n, instances = row->resource == IA64_DEP_RESOURCE_DAHR ? ia64_dependency_dahr.count :
+        uint32_t n, instances = row->resource == IA64_DEP_RESOURCE_RSE ? IA64_DEPENDENCY_RSE_COMPONENT_COUNT :
+                                row->resource == IA64_DEP_RESOURCE_DAHR ? ia64_dependency_dahr.count :
                                 row->resource == IA64_DEP_RESOURCE_AR_K ? 8u :
                                 row->resource == IA64_DEP_RESOURCE_AR_IGNORED ? 32u :
                                 row->resource == IA64_DEP_RESOURCE_CR_IIB || row->resource == IA64_DEP_RESOURCE_CR_LRR ? 2u :
@@ -321,7 +347,7 @@ static void dep_table_accesses(const dep_node *node, dep_access *access, size_t 
         if ((row->resource == IA64_DEP_RESOURCE_AR_EC && node->loop) ||
             (row->resource == IA64_DEP_RESOURCE_AR_LC && node->counted)) condition = dep_always();
         for (n = 0; n < instances; ++n) {
-            uint32_t index = row->resource == IA64_DEP_RESOURCE_DAHR ? n :
+            uint32_t index = row->resource == IA64_DEP_RESOURCE_RSE || row->resource == IA64_DEP_RESOURCE_DAHR ? n :
                              row->resource == IA64_DEP_RESOURCE_AR_K ? n :
                              row->resource == IA64_DEP_RESOURCE_AR_IGNORED ? n < 16 ? n + 48 : n + 96 :
                              row->resource == IA64_DEP_RESOURCE_AR_UNAT ? UINT32_MAX :
@@ -681,6 +707,10 @@ static uint64_t dep_compare(const dep_node *first, const dep_node *second,
         d.second = second->location;
         d.resource_id = a->resource;
         d.resource_index = a->index;
+        /* RSE is one public resource row. Private component indices prove
+         * overlap but are not architectural register numbers; merge witnesses
+         * for the same pair/kind into the singleton public index. */
+        if (a->resource == IA64_DEP_RESOURCE_RSE) d.resource_index = 0;
         if (ia64_dependency_indirect_selectors[a->resource].kind &&
             (!dep_index_register(first->instruction, a->resource) ||
              !dep_index_register(second->instruction, a->resource))) d.resource_index = 0;

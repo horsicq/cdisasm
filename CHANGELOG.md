@@ -5,7 +5,20 @@
 - Complete the A0–A6 IA-64 static encoding/native-profile review under D1–D8:
   123 formats, 2,812 recipes, 485 aliases and six topics; all 129 ledger items
   complete, zero pending. Full-scope static/manual acceptance passes. The
-  separate complete GNU witness gate retains 625 catalog and two alias gaps.
+  complete external byte-witness gate retains 625 catalog gaps; two GNU MLX
+  source spellings remain unsupported despite exact alias byte witnesses.
+- Revalidate W1's 2,939 catalog and 641 alias specimens across five decoder
+  configurations from four lineages. Exact support covers 2,314 catalog and
+  all 641 alias specimens; final classes and finite manual resolutions are
+  recorded in IA64_COVERAGE.md, with zero unexplained disagreements.
+- Add optional supplied-CFM validation, register mapping and selected frame
+  effects without changing stateless decoding or existing structure layouts.
+  NaT, privilege, PSR/RSC faults and RSE spill/fill remain execution-only.
+- Add partial instruction-group dependency analysis over generated manual
+  classes: explicit registers, AR/FPSR, PSR/CR, indirect/translation resources,
+  CFM, DAHR and seven proven RSE components. Reports distinguish definite and
+  possible hazards and remain INCOMPLETE. Serialization, remaining hidden
+  effects, dynamic identities and the full exception matrix remain open.
 - Correct ignored-field masks, PSR immediate masks and br.ia predication;
   refine optional/native facilities and expose operand-aware CPUID requirements.
   Add checked shared alias expansion, enforce imm21 for generic MLX aliases,
@@ -17,7 +30,8 @@ Unpublished release candidate; version remains 12.21.0. Pairs with xxasm 0.9.0.
 - Tighten IA-64 static operand decoding and assembly: enforce AR/CR namespaces,
   legal units, read-only writes and write-back base restrictions; refine IIB0/1
   native availability. Add checked nop.i/break.i MLX compatibility aliases.
-  Runtime-state and dependency scheduling remain outside static checks.
+  Stateful and dependency analysis are separate optional layers; static
+  decoding remains unchanged.
 - Add an experimental IA-64 complete-bundle decoder: 2,812 recipes across all
   123 inventoried formats, 485 aliases, 18 operand symbols, five profiles,
   and a public slot/cursor API.

@@ -25,13 +25,24 @@ Generic decoding returns a complete 16-byte bundle; logical slots use tags
 +0/+1/+2, with MLX decoded once at slot 1. Native assembly coverage has 12,515
 accepted profile/unit tuples and 2,180 unavailable rejections.
 
-Independent GNU 2.40 catalog evidence is 2,314 exact / 2,939 attempts, with
-625 unsupported witnesses; aliases are 639 exact / 641 attempts, with two
-unsupported MLX spellings. There are zero unexplained differences. Complete
-GNU witness coverage remains unavailable and does not block the manual
-acceptance. Runtime state, dependency scheduling and hardware execution are
-outside that acceptance; 9000/9100/9700 profiles are not advertised. The 2^64
-unsigned compare-alias source endpoint exceeds the current operand API.
+GNU source-to-byte assembly gives 2,314 exact / 2,939 catalog attempts and
+639 exact / 641 alias attempts. W1 additionally decodes the emitted bytes with
+GNU 2.40/2.47, yaxpeax-ia64, Ghidra-Rare and HP Ski: 2,314 catalog specimens
+and all 641 alias specimens have complete exact external support. The final
+catalog classes are 1,789 GNU exact, zero independent-only exact, 525
+witness-disagreement/manual-resolved and 625 manual-only; aliases are 629 GNU
+exact and 12 witness-disagreement/manual-resolved. There are zero unexplained
+differences. The 625 manual-only entries and two GNU MLX source-spelling
+rejections are separate limits; byte witnesses close both alias encoding gaps.
+Complete external witness coverage remains unavailable and does not block
+Round A manual acceptance. The 9000/9100/9700 profiles are not advertised;
+the 2^64 unsigned compare-alias source endpoint exceeds the operand API.
+
+The optional supplied-frame API checks CFM bounds, maps stacked/rotating
+registers and applies selected frame effects from explicit caller state.
+It does not infer a frame from stateless instruction bytes. NaT consumption,
+privilege, PSR/RSC faults and RSE spill/fill execution remain execution-only;
+no IA-64 hardware execution is claimed.
 
 The additive IA-64 dependency API analyzes ordered decoded bundles, reporting
 instruction pairs, resources, RAW/WAW/the PR63 WAR rule, and definite versus
@@ -43,14 +54,22 @@ DBR/IBR/PKR/PMC/PMD/RR group dependencies distinguish proved index overlap
 from possible overlap; translation group resources and InService RAW are
 also evaluated. All six CFM rows preserve rotating-operand and predicate
 exceptions. DAHR RAW uses selected indices; its literal WAW row requires
-boundaries even for differing direct targets. Full RSE/frame effects and
-serialization remain incomplete.
-DATA/INSTR/special serialization and the unresolved GPTA selector remain outside
-that evaluation. Compiled classes preserve the literal tables with separately
+boundaries even for differing direct targets. A bounded RSE Rule14 model checks
+shared hidden RNATBitIndex/ndirty/BspLoad/BOF/CFLE/StoreReg/LoadReg components
+for BSPSTORE writes, loadrs, flushrs, calls, returns, cover and rfi. Full
+RSE/frame effects and serialization remain incomplete. Of the 57 literal
+nongroup rows (42 DATA, five INSTR, nine SC and one implementation-specific),
+56 selected serialization rows are excluded from the positive-group evaluator.
+The unresolved GPTA selector also remains outside evaluation. Compiled classes preserve the literal tables with separately
 cited instruction-page and resource-row corrections.
 Every nonempty report explicitly returns
 `CDISASM_IA64_DEP_INCOMPLETE`. See `cdisasm_ia64.h` for the supported rules,
 predicate inputs, branch outcomes and remaining implicit-resource limitations.
+xxasm automatic layout inserts stops for modeled hazards and mandatory leading
+or trailing boundaries. Explicit bundles preserve written bytes and expose
+warnings or opt-in errors; this partial checking is not a dependency-free
+certificate. Supplied runtime identities, conditional branch paths and the full
+resource/exception matrix still need work.
 
 For CPU profiles, decoding behavior, coverage and known limitations, see
 [architecture coverage](docs/architecture-coverage.md). Additional details are

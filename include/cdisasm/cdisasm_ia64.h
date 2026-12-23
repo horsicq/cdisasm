@@ -263,8 +263,13 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
  * DAHR RAW uses selected indices (r0 proves zero; other values are unknown);
  * its literal WAW row has no Rule1 and applies to all eight indices, even
  * for differing M50 targets (SDM-U pp265,269,277). Per-index dynamic RAW
- * overlap remains possible. Other indirect effects, RSE state and full
- * serialization remain incomplete.
+ * overlap remains possible. RSE Rule14 uses positively identified hidden
+ * RNATBitIndex/ndirty/BspLoad/BOF/CFLE/StoreReg/LoadReg components for
+ * mov-to-BSPSTORE/loadrs/flushrs/calls/returns/cover/rfi (SDM2 section6.5-6.9
+ * pp2:142-146). These are positive effects only. Component witnesses are merged
+ * into one RSE report per pair/kind. Missing membership is unresolved, not
+ * proof of disjointness. Other RSE/indirect effects and full serialization
+ * remain incomplete.
  * EVERY nonempty report carries INCOMPLETE and counts
  * each analyzed instruction in unsupported. No report certifies DV freedom.
  * Resource IDs identify rows of the independently transcribed SDM3 Chapter5
@@ -333,7 +338,8 @@ CDISASM_API const char *CDISASM_CALL cdisasm_ia64_dependency_resource_name(uint3
  * are accepted; instruction stop_after is authoritative and bytes/template are
  * not re-decoded. resource_index is the architectural register number for GR,
  * FR, PR and BR, the architectural index for AR[K]/ignored ARs and CR[IIB]/
- * CR[IRR]/CR[LRR] instances, zero for singleton resources,
+ * CR[IRR]/CR[LRR] instances, zero for singleton resources (including RSE;
+ * its private component indices are not exposed),
  * and UINT32_MAX for UNAT when its dynamic bit index is unavailable. For
  * DBR/IBR/PKR/PMC/PMD/RR, resource_index is zero when either access selects r0
  * and otherwise UINT32_MAX. It is never the encoded index GR number. No
