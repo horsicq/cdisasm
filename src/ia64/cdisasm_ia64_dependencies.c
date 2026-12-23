@@ -180,7 +180,7 @@ static int dep_is_table_resource(uint32_t resource)
     return dep_is_ar(resource) || ia64_dependency_indirect_selectors[resource].kind ||
            (resource >= IA64_DEP_RESOURCE_DTC && resource <= IA64_DEP_RESOURCE_DTR) ||
            (resource >= IA64_DEP_RESOURCE_ITC && resource <= IA64_DEP_RESOURCE_ITR) ||
-           resource == IA64_DEP_RESOURCE_INSERVICE ||
+           resource == IA64_DEP_RESOURCE_INSERVICE || resource == IA64_DEP_RESOURCE_DAHR ||
            (resource >= IA64_DEP_RESOURCE_CR_CMCV && resource <= IA64_DEP_RESOURCE_CR_RESERVED) ||
            (resource >= IA64_DEP_RESOURCE_PSR_AC && resource <= IA64_DEP_RESOURCE_PSR_VM);
 }
@@ -201,7 +201,8 @@ static int dep_table_rule(uint32_t rules, const cdisasm_ia64_instruction *ins,
     /* Rules apply only along the matching expression path (section5.3.5).
      * Rule1 selects an actual explicit register, never a containing file. */
     if (rules & UINT32_C(1)) {
-        unsigned kind = context->resource == IA64_DEP_RESOURCE_AR_K ||
+        unsigned kind = context->resource == IA64_DEP_RESOURCE_DAHR ? ia64_dependency_dahr.direct_kind :
+                        context->resource == IA64_DEP_RESOURCE_AR_K ||
                         context->resource == IA64_DEP_RESOURCE_AR_IGNORED ? CDISASM_IA64_OP_AR :
                         context->resource == IA64_DEP_RESOURCE_CR_IIB ||
                         context->resource == IA64_DEP_RESOURCE_CR_LRR ? CDISASM_IA64_OP_CR : 0;
@@ -210,6 +211,14 @@ static int dep_table_rule(uint32_t rules, const cdisasm_ia64_instruction *ins,
         for (i = 0; i < ins->operand_count; ++i)
             if (ins->operand[i].kind == kind && ins->operand[i].value == context->index &&
                 (i < form->destinations ? DEP_WRITE : DEP_READ) == context->mode) found = 1;
+        /* DAHR RAW Rule1 applies to the actual selected source. M50 has an
+         * immediate target; M43 selects GR[r3]{7:0}, not the encoded GR name
+         * (SDM-U pp145,163-164,269,279). r0 proves index0. An unknown source
+         * may select each enumerated resource; confidence is refined below. */
+        if (context->resource == IA64_DEP_RESOURCE_DAHR && context->mode == DEP_READ)
+            for (i = 0; i < ins->operand_count; ++i)
+                if (ins->operand[i].kind == ia64_dependency_dahr.indirect_kind &&
+                    (ins->operand[i].value || context->index == 0)) found = 1;
         if (!found) return IA64_DEP_MATCH_NO;
     }
     /* Rules3/6 select a dynamic register instance. The row-side program
@@ -296,7 +305,8 @@ static void dep_table_accesses(const dep_node *node, dep_access *access, size_t 
     size_t i;
     for (i = 0; i < IA64_DEPENDENCY_ROW_COUNT; ++i) {
         const ia64_dependency_row *row = &ia64_dependency_rows[i];
-        uint32_t n, instances = row->resource == IA64_DEP_RESOURCE_AR_K ? 8u :
+        uint32_t n, instances = row->resource == IA64_DEP_RESOURCE_DAHR ? ia64_dependency_dahr.count :
+                                row->resource == IA64_DEP_RESOURCE_AR_K ? 8u :
                                 row->resource == IA64_DEP_RESOURCE_AR_IGNORED ? 32u :
                                 row->resource == IA64_DEP_RESOURCE_CR_IIB || row->resource == IA64_DEP_RESOURCE_CR_LRR ? 2u :
                                 row->resource == IA64_DEP_RESOURCE_CR_IRR ? 4u : 1u;
@@ -311,7 +321,8 @@ static void dep_table_accesses(const dep_node *node, dep_access *access, size_t 
         if ((row->resource == IA64_DEP_RESOURCE_AR_EC && node->loop) ||
             (row->resource == IA64_DEP_RESOURCE_AR_LC && node->counted)) condition = dep_always();
         for (n = 0; n < instances; ++n) {
-            uint32_t index = row->resource == IA64_DEP_RESOURCE_AR_K ? n :
+            uint32_t index = row->resource == IA64_DEP_RESOURCE_DAHR ? n :
+                             row->resource == IA64_DEP_RESOURCE_AR_K ? n :
                              row->resource == IA64_DEP_RESOURCE_AR_IGNORED ? n < 16 ? n + 48 : n + 96 :
                              row->resource == IA64_DEP_RESOURCE_AR_UNAT ? UINT32_MAX :
                              row->resource == IA64_DEP_RESOURCE_CR_IIB ? n + 26u :
@@ -348,6 +359,65 @@ static unsigned dep_table_semantics(const dep_node *first, const dep_node *secon
     return semantics;
 }
 
+/* CFM keeps Rule2 local to the modulo-branch reader subrow. In particular,
+ * mov-to/from-PR use only qp for this rule, even when their GR operand is
+ * stacked. Rule11 effects are represented by separate captured guards below.
+ * SDM3 Tables5-2/5-3 pp3:376,384; Rules2/11 p3:388; SDM-U pp268,276,279-280. */
+static int dep_cfm_rule(uint32_t rules, const cdisasm_ia64_instruction *ins,
+                        const cdisasm_ia64_form *form, void *user)
+{
+    const unsigned *flags = (const unsigned *)user;
+    (void)ins;
+    (void)form;
+    if (rules & ~((UINT32_C(1) << 1) | (UINT32_C(1) << 10))) return IA64_DEP_MATCH_PENDING;
+    if ((rules & (UINT32_C(1) << 1)) && !(*flags & (DEP_CFM_ROTATING | DEP_CFM_MAY_ROTATE)))
+        return IA64_DEP_MATCH_NO;
+    return IA64_DEP_MATCH_YES;
+}
+
+static int dep_cfm_expression(uint32_t expression, const dep_node *node, unsigned flags)
+{
+    return ia64_dep_expression_evaluate(expression, node->instruction, node->form,
+                                        dep_cfm_rule, &flags) == IA64_DEP_MATCH_YES;
+}
+
+static void dep_cfm_accesses(const dep_node *node, dep_access *access, size_t *count,
+                             dep_guard guard, unsigned flags)
+{
+    size_t i;
+    for (i = 0; i < IA64_DEPENDENCY_ROW_COUNT; ++i) {
+        const ia64_dependency_row *row = &ia64_dependency_rows[i];
+        if (row->resource != IA64_DEP_RESOURCE_CFM || !row->semantics ||
+            row->semantics > CDISASM_IA64_DEP_IMPLIED_F) continue;
+        if (dep_cfm_expression(row->first_expression, node, flags))
+            dep_add(access, count, row->resource, 0, DEP_WRITE, 0, guard);
+        if (dep_cfm_expression(row->second_expression, node, flags))
+            dep_add(access, count, row->resource, 0,
+                    row->kind == CDISASM_IA64_DEP_RAW ? DEP_READ : DEP_WRITE, flags, guard);
+    }
+}
+
+static unsigned dep_cfm_semantics(const dep_node *first, const dep_access *a,
+                                  const dep_node *second, const dep_access *b,
+                                  unsigned kind, int *uncertain)
+{
+    size_t i;
+    unsigned semantics = CDISASM_IA64_DEP_NONE;
+    int definite = 0;
+    for (i = 0; i < IA64_DEPENDENCY_ROW_COUNT; ++i) {
+        const ia64_dependency_row *row = &ia64_dependency_rows[i];
+        if (row->resource != IA64_DEP_RESOURCE_CFM || row->kind != kind || !row->semantics) continue;
+        if (!dep_cfm_expression(row->first_expression, first, a->flags) ||
+            !dep_cfm_expression(row->second_expression, second, b->flags)) continue;
+        semantics = row->semantics;
+        /* Re-evaluate without MAY_ROTATE: another matching subrow (for
+         * alloc/call/etc.) can prove the dependency without knowing GR sor. */
+        if (dep_cfm_expression(row->second_expression, second, b->flags & ~DEP_CFM_MAY_ROTATE)) definite = 1;
+    }
+    if (semantics && !definite) *uncertain = 1;
+    return semantics;
+}
+
 static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const dep_predicates *pending,
                            dep_access *access)
 {
@@ -357,7 +427,8 @@ static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const de
     dep_guard guard = dep_condition(node->branch_reader ? pending : entry, form->predicated && !node->unpredicatable ? ins->qp : 0);
     dep_guard always = dep_always();
     size_t count = 0;
-    unsigned j, rotating = 0, may_rotate = 0, unconditional_rotation = 0;
+    unsigned j, rotating = 0, may_rotate = 0, unconditional_rotation = 0, unconditional_pr = 0;
+    int pr_transfer = 0;
     int from_pr = !strcmp(form->format, "I25") && form->operand_count == 2 && form->operand[1].kind == CDISASM_IA64_OP_PR_FILE;
     int unc = dep_has(name, ".unc") || dep_name(name, "frcpa") || dep_name(name, "frsqrta") ||
               dep_name(name, "fprcpa") || dep_name(name, "fprsqrta");
@@ -394,8 +465,10 @@ static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const de
             if (value) dep_add(access, &count, dep_pr(value), value, mode,
                                mode == DEP_WRITE ? dep_pr_style(name, j) : 0,
                                mode == DEP_WRITE && unc ? always : guard);
-            if (value >= 16) rotating = 1;
-            if (value >= 16 && mode == DEP_WRITE && unc) unconditional_rotation = 1;
+            if (mode == DEP_WRITE && unc && value) {
+                unconditional_pr = 1;
+                if (value >= 16) unconditional_rotation = 1;
+            } else if (value >= 16) rotating = 1;
             break;
         case CDISASM_IA64_OP_BR:
             dep_add(access, &count, IA64_DEP_RESOURCE_BR, value, mode, 0, guard);
@@ -412,6 +485,7 @@ static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const de
         case CDISASM_IA64_OP_PR_ROT: {
             unsigned p;
             uint64_t mask = UINT64_MAX;
+            pr_transfer = 1;
             if (mode == DEP_WRITE && kind == CDISASM_IA64_OP_PR_FILE) mask = ins->operand[2].value;
             if (kind == CDISASM_IA64_OP_PR_ROT) mask = UINT64_MAX << 16;
             for (p = 1; p < 64; ++p)
@@ -433,16 +507,18 @@ static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const de
     }
     dep_table_accesses(node, access, &count, guard);
     if (node->loop) dep_add(access, &count, IA64_DEP_RESOURCE_PR63, 63, DEP_WRITE, 0, always);
-    /* CFM is one resource (SDM1 p1:43). Only modulo-scheduled writers limit
-     * ordinary readers to rotating operands; unknown GR sor is possible. */
-    if (form->predicated || node->alloc || node->call || node->ret || node->loop ||
-        dep_name(name, "cover") || dep_name(name, "loadrs") || dep_name(name, "rfi"))
-        dep_add(access, &count, IA64_DEP_RESOURCE_CFM, 0, DEP_READ,
-                rotating ? DEP_CFM_ROTATING : may_rotate ? DEP_CFM_MAY_ROTATE : 0,
-                node->loop || unconditional_rotation || (from_pr && ins->qp >= 16) ? always : guard);
-    if (node->alloc || node->call || node->ret || node->loop || dep_name(name, "cover") ||
-        dep_name(name, "clrrrb") || dep_name(name, "rfi"))
-        dep_add(access, &count, IA64_DEP_RESOURCE_CFM, 0, DEP_WRITE, 0, node->loop ? always : guard);
+    /* Rule2 excludes the GR and whole-PR-file operands of PR transfers.
+     * A false .unc qualifier suppresses rotating source reads but still
+     * writes its destination predicates; do not merge their guards. */
+    if (pr_transfer) {
+        rotating = ins->qp >= 16;
+        may_rotate = 0;
+    }
+    dep_cfm_accesses(node, access, &count, node->loop ? always : guard,
+                     rotating ? DEP_CFM_ROTATING : may_rotate ? DEP_CFM_MAY_ROTATE : 0);
+    if (unconditional_pr || (from_pr && ins->qp >= 16))
+        dep_cfm_accesses(node, access, &count, always,
+                         unconditional_rotation || (from_pr && ins->qp >= 16) ? DEP_CFM_ROTATING : 0);
     return count;
 }
 
@@ -507,11 +583,22 @@ static unsigned dep_semantics(const dep_node *first, const dep_access *a, const 
     if (kind == CDISASM_IA64_DEP_WAR)
         return r == IA64_DEP_RESOURCE_PR63 && first->branch_reader && second->loop ? CDISASM_IA64_DEP_STOP : 0;
     if (first->group != second->group) return 0;
+    if (r == IA64_DEP_RESOURCE_CFM) return dep_cfm_semantics(first, a, second, b, kind, uncertain);
     if (dep_is_table_resource(r)) {
         /* Section5.3.1 p3:374 identifies UNAT bits through address[8:3].
          * Without runtime address values, two partial accesses may name
          * different bits; a whole-register transfer necessarily overlaps. */
         if (r == IA64_DEP_RESOURCE_AR_UNAT && (a->flags & DEP_UNAT_PART) && (b->flags & DEP_UNAT_PART)) *uncertain = 1;
+        /* DAHR's % entries are independent (SDM-U p265). RAW uses Rule1
+         * and its indirect M43 source may select any one of them. WAW row268
+         * p277 deliberately lacks Rule1: even differing direct M50 targets
+         * have a definite dependency on every listed instance. */
+        if (r == IA64_DEP_RESOURCE_DAHR && kind == CDISASM_IA64_DEP_RAW) {
+            unsigned j;
+            for (j = 0; j < second->instruction->operand_count; ++j)
+                if (second->instruction->operand[j].kind == ia64_dependency_dahr.indirect_kind &&
+                    second->instruction->operand[j].value) *uncertain = 1;
+        }
         if (ia64_dependency_indirect_selectors[r].kind) {
             int left = dep_index_register(first->instruction, r);
             int right = dep_index_register(second->instruction, r);
@@ -529,14 +616,7 @@ static unsigned dep_semantics(const dep_node *first, const dep_access *a, const 
         if (r == IA64_DEP_RESOURCE_BR && first->move_br && strcmp(second->form->format, "B7") &&
             (second->call || second->ret || dep_name(second->form->name, "br.cond") || dep_name(second->form->name, "br.ia"))) return 0;
         if (dep_is_pr(r) && second->branch_reader && first->form->units != CDISASM_IA64_UNIT_F && !first->loop) return 0;
-        if (r == IA64_DEP_RESOURCE_CFM) {
-            if (first->alloc) return 0;
-            if (first->loop && !(second->loop || second->alloc || second->call || second->ret ||
-                dep_name(second->form->name, "cover") || dep_name(second->form->name, "loadrs") || dep_name(second->form->name, "rfi"))) {
-                if (!(b->flags & (DEP_CFM_ROTATING | DEP_CFM_MAY_ROTATE))) return 0;
-                if (!(b->flags & DEP_CFM_ROTATING)) *uncertain = 1;
-            }
-        }
+
     } else {
         if (r == IA64_DEP_RESOURCE_BR && first->call && second->call) return 0;
         if (dep_is_pr(r) && (a->flags & (DEP_AND | DEP_OR)) &&
@@ -638,6 +718,7 @@ static const cdisasm_ia64_form *dep_validate_instruction(const cdisasm_ia64_inst
              kind == CDISASM_IA64_OP_AR || kind == CDISASM_IA64_OP_CR ||
              (kind >= CDISASM_IA64_OP_RR && kind <= CDISASM_IA64_OP_DAHR_INDIRECT)) && v > 127) return NULL;
         if ((kind == CDISASM_IA64_OP_PR && v > 63) || (kind == CDISASM_IA64_OP_BR && v > 7)) return NULL;
+        if (kind == ia64_dependency_dahr.direct_kind && v >= ia64_dependency_dahr.count) return NULL;
     }
     return form;
 }

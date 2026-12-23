@@ -6,7 +6,7 @@
  * Literal class text is preserved; cited instruction-page refinements
  * in dependency_selectors.json determine effective expression programs.
  * Complete class compilation does not imply complete resource-rule evaluation.
- * forms/aliases/selectors SHA256: ee1b6f46e4c0ca924521d8342e87dfdf06df43c7d8bfa275f30230d0aac005af/15967518ef68a27e8adde843eb4d8502c2b836100ae6f1aa7b9e93a1d830453d/3683938faaa0a9975b98185d11a82b0f8e0d703a216f9229a18a1209538c3a39
+ * forms/aliases/selectors SHA256: ee1b6f46e4c0ca924521d8342e87dfdf06df43c7d8bfa275f30230d0aac005af/15967518ef68a27e8adde843eb4d8502c2b836100ae6f1aa7b9e93a1d830453d/c5cca2df8c18d62a62bc296bea3335e27d78e8f749f2a511afe1c9d0e375ce38
  * Do not edit: modify tools/data/ia64/dependenc*.json and regenerate.
  */
 #ifndef CDISASM_IA64_GENERATED_DEPENDENCIES_INC
@@ -1124,6 +1124,11 @@ static const ia64_dependency_indirect_selector ia64_dependency_indirect_selector
     {CDISASM_IA64_OP_RR, 6u, 61u, 3u},
     {0u, 0u, 0u, 0u},
 };
+
+/* SDM-U 248699-014 Table5-2 p269 (PDF271), row79; Table5-3 p277 (PDF279), row268; section5.3 p265 (PDF267), independent numbered resources; Rule1 p279 (PDF281); V3-C mov_dahr M50 p145 (PDF145); V3-I mov_indirect M43 pp163-164 (PDF163-164). */
+/* M50 explicitly encodes its DAHR target, while M43 encodes a GR whose dynamic bits7:0 select the DAHR source. Apply the RAW Rule1 identity to those actual resources. The WAW row has no Rule1 superscript and applies to every DAHR instance even for different M50 targets. Preserve both literal rows. */
+typedef struct ia64_dependency_dahr_selector { uint8_t count, direct_kind, indirect_kind, bit, width; } ia64_dependency_dahr_selector;
+static const ia64_dependency_dahr_selector ia64_dependency_dahr = {8u, CDISASM_IA64_OP_DAHR, CDISASM_IA64_OP_DAHR_INDIRECT, 0u, 8u};
 
 /* Executable class/selectors, independent of numbered resource-rule evaluation. */
 /* Effective class refinement: mov-to-DAHR

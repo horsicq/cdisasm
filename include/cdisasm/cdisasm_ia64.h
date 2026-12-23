@@ -258,7 +258,13 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
  * index GRs prove overlap, and other index equality remains possible. GR writes
  * and frame/bank remapping invalidate identity proofs. Translation group rows
  * (DTC/DTR/ITC/ITR and their LIMIT resources) and InService RAW are evaluated.
- * DAHR, other indirect effects, RSE state and full serialization remain incomplete.
+ * CFM uses all six compiled rows with Rule2 rotation restrictions and separate
+ * unconditional-PR/source guards. GR rotation remains possible without sor.
+ * DAHR RAW uses selected indices (r0 proves zero; other values are unknown);
+ * its literal WAW row has no Rule1 and applies to all eight indices, even
+ * for differing M50 targets (SDM-U pp265,269,277). Per-index dynamic RAW
+ * overlap remains possible. Other indirect effects, RSE state and full
+ * serialization remain incomplete.
  * EVERY nonempty report carries INCOMPLETE and counts
  * each analyzed instruction in unsupported. No report certifies DV freedom.
  * Resource IDs identify rows of the independently transcribed SDM3 Chapter5

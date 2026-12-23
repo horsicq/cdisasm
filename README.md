@@ -41,7 +41,10 @@ accesses, plus PSR/CR group-boundary rows from the generated 119-resource manual
 inventory. Mask bits, FR banks and independent CR instances are checked.
 DBR/IBR/PKR/PMC/PMD/RR group dependencies distinguish proved index overlap
 from possible overlap; translation group resources and InService RAW are
-also evaluated. DAHR and full RSE/frame effects remain incomplete.
+also evaluated. All six CFM rows preserve rotating-operand and predicate
+exceptions. DAHR RAW uses selected indices; its literal WAW row requires
+boundaries even for differing direct targets. Full RSE/frame effects and
+serialization remain incomplete.
 DATA/INSTR/special serialization and the unresolved GPTA selector remain outside
 that evaluation. Compiled classes preserve the literal tables with separately
 cited instruction-page and resource-row corrections.
