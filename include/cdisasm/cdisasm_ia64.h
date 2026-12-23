@@ -156,7 +156,7 @@ typedef struct cdisasm_ia64_cursor {
  * Active rename bases must be normalized: rrb_gr<sor when sor!=0, rrb_fr<96,
  * rrb_pr<48. With sor==0, any seven-bit rrb_gr is retained but not used to map
  * or rotate GRs. BAD_FRAME is an API context error, not a hardware-fault claim
- * about non-normalized RRB values. SDM1 Rev2.3 3.1.7, 4.1 and 4.6. */
+ * about non-normalized RRB values. SDM1 Rev2.3 3.1.7, 4.1 and 4.5.1. */
 typedef struct cdisasm_ia64_frame {
     uint32_t sof, sol, sor, rrb_gr, rrb_fr, rrb_pr;
 } cdisasm_ia64_frame;
@@ -231,11 +231,79 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_check_frame(const cdisasm_ia64_in
  * operations can have no effect. Any returned issue leaves frame and saved_out
  * unchanged. On an executed call only, optional saved_out receives the old CFM;
  * it must not alias frame. Other successful instructions leave saved_out alone.
- * Unsupported frame-changing instructions (rfi, br.ia) return NEEDS_EFFECT. */
+ * Unsupported frame-changing instructions (rfi, br.ia) return NEEDS_EFFECT.
+ * This layer checks alloc group restrictions only; use check_placement for
+ * other slot/stop requirements. Success is not complete execution legality. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_instruction *instruction,
                                                         cdisasm_ia64_frame *frame,
                                                         const cdisasm_ia64_frame_effect *effect,
                                                         cdisasm_ia64_frame *saved_out);
+
+/* Additive instruction-group dependency analysis. This does not execute code,
+ * change decoded bundles, infer branch outcomes, or certify full legality.
+ * Resource IDs identify rows of the independently transcribed SDM3 Chapter5
+ * tables. Use dependency_resource_name rather than persisting the numeric ID.
+ * A report with INCOMPLETE is expressly not a dependency-free certificate. */
+#define CDISASM_IA64_DEP_RAW 1u
+#define CDISASM_IA64_DEP_WAW 2u
+#define CDISASM_IA64_DEP_WAR 3u
+#define CDISASM_IA64_DEP_DEFINITE 1u
+#define CDISASM_IA64_DEP_POSSIBLE 2u
+#define CDISASM_IA64_DEP_NONE 0u
+#define CDISASM_IA64_DEP_IMPLIED 1u
+#define CDISASM_IA64_DEP_IMPLIED_F 2u
+#define CDISASM_IA64_DEP_STOP 3u
+#define CDISASM_IA64_DEP_DATA 4u
+#define CDISASM_IA64_DEP_INSTR 5u
+#define CDISASM_IA64_DEP_SPECIFIC 6u
+#define CDISASM_IA64_DEP_SPECIAL 7u
+#define CDISASM_IA64_DEP_BAD_ARGUMENT 1u
+#define CDISASM_IA64_DEP_BAD_INSTRUCTION 2u
+#define CDISASM_IA64_DEP_NO_MEMORY 4u
+#define CDISASM_IA64_DEP_INCOMPLETE 8u
+typedef struct cdisasm_ia64_dependency_location {
+    size_t bundle_index;
+    uint8_t slot;
+} cdisasm_ia64_dependency_location;
+typedef struct cdisasm_ia64_dependency {
+    cdisasm_ia64_dependency_location first, second;
+    uint32_t resource_id, resource_index;
+    uint16_t manual_page; /* SDM3 printed 3:page, or SDM-U when source_update=1 */
+    uint8_t kind, confidence, semantics, source_update;
+} cdisasm_ia64_dependency;
+typedef void (CDISASM_CALL *cdisasm_ia64_dependency_callback)(const cdisasm_ia64_dependency *dependency, void *user);
+typedef struct cdisasm_ia64_dependency_options {
+    /* Optional bundle_count*3 array: EFFECT_FALSE/TRUE/UNKNOWN. Entries for
+     * non-branches and MLX continuation slots must be UNKNOWN. A taken branch
+     * ends a group. STOP dependencies still require an actual stop. NULL
+     * conservatively follows the supplied sequence without branch boundaries.
+     * The supplied bundles are a path; after a known taken branch, subsequent
+     * bundles describe its destination, not unreachable fall-through code. */
+    const uint8_t *branch_taken;
+    /* Known PR values at entry, and optional 64-entry symmetric disjoint masks.
+     * Bit q in disjoint[p] says p and q cannot both be true. Relationships are
+     * invalidated when either predicate is written. Ordinary compares can
+     * establish new disjoint pairs; no GR values or CFG inference is supplied. */
+    uint64_t predicate_known, predicate_value;
+    const uint64_t *predicate_disjoint;
+} cdisasm_ia64_dependency_options;
+typedef struct cdisasm_ia64_dependency_report {
+    uint32_t issues;
+    size_t instructions, groups, definite, possible, unsupported;
+} cdisasm_ia64_dependency_report;
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_dependency_resource_count(void);
+CDISASM_API const char *CDISASM_CALL cdisasm_ia64_dependency_resource_name(uint32_t resource_id);
+/* Reports each violating instruction-pair/resource/index/kind once, retaining
+ * the strongest applicable table semantics. Definite means both accesses are
+ * known enabled; possible means a predicate or indirect index is unresolved.
+ * Only dependencies within stop-delimited groups are checked; DATA/INSTR
+ * serialization across groups remains explicitly incomplete. Empty input is
+ * valid. Structural argument failures leave report unchanged. Callback/user
+ * may be NULL; callback cannot cancel the scan. */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_analyze_dependencies(const cdisasm_ia64_bundle *bundles, size_t bundle_count,
+                                                                 const cdisasm_ia64_dependency_options *options,
+                                                                 cdisasm_ia64_dependency_callback callback, void *user,
+                                                                 cdisasm_ia64_dependency_report *report);
 
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_profile_count(void);
 CDISASM_API const cdisasm_ia64_profile *CDISASM_CALL cdisasm_ia64_profiles(void);

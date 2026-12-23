@@ -3,7 +3,7 @@
 #include <string.h>
 
 /* Independently implemented from Intel Itanium SDM Rev2.3: Vol1 Table3-2
- * p1:27, sections4.1 pp1:47-49 and4.6 pp1:75-77; Vol3 alloc pp3:16-17,
+ * p1:27, sections4.1 pp1:47-49 and4.5.1 pp1:75-77; Vol3 alloc pp3:16-17,
  * br pp3:25-27, brl pp3:30-31, clrrrb p3:36 and ldfp pp3:161-162.
  * This is a supplied-state analysis layer, never an execution engine. */
 uint32_t CDISASM_CALL cdisasm_ia64_frame_validate(const cdisasm_ia64_frame *frame)
