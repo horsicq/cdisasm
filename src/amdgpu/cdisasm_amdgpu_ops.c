@@ -230,7 +230,11 @@ uint32_t amdgpu_operands(cdisasm_amdgpu_instruction *in, uint32_t ndw, const uin
                 t += 2;
                 break;
             case AMDGPU_T_ZBIT:
-                if ((amdgpu_field_get(in->dword, ndw, t[1] - 1u) >> t[2]) & 1u) return 0;
+                if ((amdgpu_field_get(in->dword, ndw, t[1] - 1u) >> t[2]) & 1u) {
+                    /* a bit of the encoding pattern itself (a second pattern: gfx10's gfx9-style v_fma_mix) */
+                    uint32_t bit = amdgpu_field_table[t[1] - 1u].pos[0] + t[2];
+                    if (bit >= 32u || !((amdgpu_dword0_mask(in->cpu, in->dword[0]) >> bit) & 1u)) return 0;
+                }
                 t += 3;
                 break;
             case AMDGPU_T_SPECIAL:

@@ -166,5 +166,7 @@ const amdgpu_encinfo *amdgpu_encinfo_at(uint32_t cpu, uint32_t enc, uint32_t var
 /* Checks the fields of the decoded instruction against its form's template, fills
  * the operands; returns the length in bytes (with the literal) or 0 when invalid. */
 uint32_t amdgpu_operands(cdisasm_amdgpu_instruction *in, uint32_t ndw, const uint8_t *code, size_t code_size);
+/* The dword-0 mask of the encoding pattern dword 0 matches (0 when none). */
+uint32_t amdgpu_dword0_mask(uint32_t cpu, uint32_t d0);
 /* Text of one template operand (the register, constant or immediate as LLVM prints it). */
 size_t amdgpu_operand_text(const cdisasm_amdgpu_instruction *in, uint32_t field, uint32_t class_id, uint32_t srcmod, char *out, size_t cap);

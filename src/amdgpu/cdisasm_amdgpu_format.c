@@ -16,6 +16,15 @@ static size_t amdgpu_append(char *buf, size_t cap, size_t at, const char *s)
     return at + n;
 }
 
+/* GLOBAL/SCRATCH loads to LDS: LLVM's lds forms take any 64-bit SGPR pair as saddr (no annotation) */
+static int amdgpu_lds_load(const cdisasm_amdgpu_instruction *in)
+{
+    uint32_t f;
+    if ((in->encoding != CDISASM_AMDGPU_ENC_GLOBAL && in->encoding != CDISASM_AMDGPU_ENC_SCRATCH) || in->cpu >= CDISASM_AMDGPU_CPU_COUNT) return 0;
+    f = amdgpu_roles[in->cpu][in->encoding][AMDGPU_R_LDS];
+    return f && amdgpu_field_get(in->dword, CDISASM_AMDGPU_MAX_DWORDS, f - 1u);
+}
+
 static size_t amdgpu_map_text(const cdisasm_amdgpu_instruction *in, uint32_t field, uint32_t map_id, char *out, size_t cap)
 {
     const amdgpu_map *m = &amdgpu_maps[map_id];
@@ -23,6 +32,8 @@ static size_t amdgpu_map_text(const cdisasm_amdgpu_instruction *in, uint32_t fie
     if (cap) out[0] = 0;
     if (m->kind == AMDGPU_MAP_TABLE) {
         const char *s = v < m->count ? amdgpu_map_strings[m->first + v] : NULL;
+        const char *note = s ? strstr(s, "/*Invalid register") : NULL;
+        if (note && amdgpu_lds_load(in)) return (size_t)snprintf(out, cap, "%.*s", (int)(note - s), s); /* lds forms: any SGPR pair */
         return s ? (size_t)snprintf(out, cap, "%s", s) : 0;
     }
     if (!v && m->omit_zero) return 0;

@@ -96,9 +96,11 @@ static uint32_t amdgpu_mimg_addr(const cdisasm_amdgpu_instruction *in, uint32_t 
             uint32_t pw = t[1] >> 8, dim = amdgpu_role(in, AMDGPU_R_DIM) & 7u;
             uint32_t k = dim + (amdgpu_role(in, AMDGPU_R_A16) ? 8u : 0u), w = (uint32_t)((amdgpu_mimg_widths[pw][0] >> (4u * k)) & 15u);
             *value = amdgpu_field_get(in->dword, CDISASM_AMDGPU_MAX_DWORDS, t[2] - 1u);
-            *fallback = (uint32_t)((amdgpu_mimg_widths[pw][1] >> dim) & 1u);
+            *fallback = (uint32_t)((amdgpu_mimg_widths[pw][1] >> (dim + (amdgpu_role(in, AMDGPU_R_A16) ? 16u : 0u))) & 1u);
             *fallback_width = (uint32_t)((amdgpu_mimg_widths[pw][1] >> 8) & 15u);
             if (!*fallback_width) *fallback_width = 1;
+            /* gather4 with d16 and tfe: LLVM has no opcode variant for the data size and falls back */
+            if (!strncmp(amdgpu_names[in->name_id], "image_gather4", 13) && amdgpu_role(in, AMDGPU_R_D16) && amdgpu_role(in, AMDGPU_R_TFE)) *fallback = 1;
             return w ? w : 1u;
         }
     }
@@ -119,6 +121,9 @@ static uint32_t amdgpu_mimg_width_base(const cdisasm_amdgpu_instruction *in, uin
     else if (w == n || !strncmp(amdgpu_names[in->name_id], "image_gather4", 13)) {
         if (d16 && amdgpu_gen10[in->cpu] >= 90) w = (w + 1u) / 2u;
         w += tfe;
+        /* atomics other than cmpswap have no 4-register data class: LLVM falls back to the dmask-1 class */
+        if (w > 3u && !strncmp(amdgpu_names[in->name_id], "image_atomic", 12) && !strstr(amdgpu_names[in->name_id], "cmpswap"))
+            w = (uint32_t)amdgpu_mimg_widths[table][1];
     }
     (void)r;
     return w;

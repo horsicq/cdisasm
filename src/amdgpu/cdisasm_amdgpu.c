@@ -19,7 +19,7 @@ static const struct {
     uint8_t cpu;
 } amdgpu_aliases[] = {{"gfx600", 0},  {"gfx601", 0},  {"gfx602", 0},  {"tahiti", 0},  {"gfx700", 1},  {"gfx701", 1},  {"gfx702", 1},  {"gfx703", 1},
                       {"gfx704", 1},  {"gfx705", 1},  {"bonaire", 1}, {"gfx801", 2},  {"gfx802", 2},  {"gfx803", 2},  {"gfx805", 2},  {"gfx810", 2},
-                      {"fiji", 2},    {"gfx900", 3},  {"gfx902", 3},  {"gfx904", 3},  {"gfx906", 3},  {"gfx908", 3},  {"gfx909", 3},  {"gfx90c", 3},
+                      {"fiji", 2},    {"gfx900", 3},  {"gfx902", 3},  {"gfx904", 3},  {"gfx906", 3},  {"gfx909", 3},  {"gfx90c", 3},
                       {"gfx940", 5},  {"gfx10.1", 6}, {"gfx1010", 6}, {"gfx1011", 6}, {"gfx1012", 6}, {"gfx1013", 6}, {"gfx10", 6},   {"gfx1030", 7},
                       {"gfx1031", 7}, {"gfx1032", 7}, {"gfx1033", 7}, {"gfx1034", 7}, {"gfx1035", 7}, {"gfx1036", 7}, {"gfx1100", 8}, {"gfx1101", 8},
                       {"gfx1102", 8}, {"gfx1103", 8}, {"gfx1150", 8}, {"gfx1151", 8}, {"gfx1152", 8}, {"gfx1153", 8}, {"gfx1200", 9}, {"gfx1201", 9},
@@ -287,6 +287,12 @@ static const amdgpu_encinfo *amdgpu_classify(uint32_t cpu, uint32_t d0)
         if ((d0 & e->mask) == e->match && (!best || e->mask_bits > best->mask_bits)) best = e;
     }
     return best;
+}
+
+uint32_t amdgpu_dword0_mask(uint32_t cpu, uint32_t d0)
+{
+    const amdgpu_encinfo *e = amdgpu_classify(cpu, d0);
+    return e ? e->mask : 0u;
 }
 
 static uint32_t amdgpu_rd32(const uint8_t *p)

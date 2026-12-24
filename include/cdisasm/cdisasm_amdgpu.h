@@ -5,7 +5,7 @@
 /* AMDGPU: the GCN, CDNA and RDNA shader instruction sets as LLVM 21's
  * AMDGPU back end decodes and prints them: scalar ALU (SOP1/SOP2/SOPK/
  * SOPC/SOPP), scalar memory (SMRD/SMEM), vector ALU (VOP1/VOP2/VOPC/VOP3/
- * VOP3P, with the SDWA, DPP and DPP8 forms; VOPD on gfx11+), MFMA/WMMA,
+ * VOP3P, with the SDWA, DPP and DPP8 forms), MFMA (CDNA),
  * interpolation, LDS (DS), flat/global/scratch, buffer (MUBUF/MTBUF),
  * image (MIMG) and export instructions.
  *
@@ -16,13 +16,15 @@
  *
  * The form tables (tools/data/amdgpu/) were derived by probing LLVM 21 as a
  * black box; tools/validation/amdgpu_llvm_diff.py checks this decoder
- * against llvm-objdump. LLVM 21 has no disassembler for gfx6/gfx7: their
- * tables were derived and are checked with the assembler (llvm-mc
- * -show-encoding), see docs in tools/amdgpu/README.md.
+ * against it. Tables ship for gfx8, gfx9, gfx90a, gfx942, gfx10.1 and
+ * gfx10.3. gfx6, gfx7, gfx11 and gfx12 are valid CPU IDs without tables
+ * (every word decodes as invalid): LLVM 21 has no disassembler for gfx6/gfx7,
+ * and the gfx11/gfx12 tables are not finished (tools/amdgpu/README.md).
  *
- * A decode unit is one instruction: a 32- or 64-bit encoding (96-bit and
- * longer for gfx10+ MIMG NSA and gfx12 VIMAGE/VSAMPLE), plus a 32-bit literal
- * constant when a source operand selects it. */
+ * A decode unit is one instruction: a 32- or 64-bit encoding (DPP/SDWA
+ * forms of the 32-bit ALU encodings take 64 bits), plus a 32-bit literal
+ * constant when a source operand selects it. gfx10 MIMG NSA (the address
+ * dwords after the instruction) is not decoded. */
 
 #include "cdisasm_common.h"
 
@@ -151,7 +153,7 @@ typedef struct cdisasm_amdgpu_form {
 
 CDISASM_API const char *CDISASM_CALL cdisasm_amdgpu_cpu_name(cdisasm_amdgpu_cpu_id cpu_id);
 /* The CPU names above, and the LLVM processor names: gfx600-gfx602 -> gfx6, gfx700-gfx705 -> gfx7,
- * gfx801-gfx810 -> gfx8, gfx900-gfx90c (not gfx90a) -> gfx9, gfx90a, gfx940/gfx942 -> gfx942,
+ * gfx801-gfx810 -> gfx8, gfx900-gfx90c (not gfx908, gfx90a) -> gfx9, gfx90a, gfx940/gfx942 -> gfx942,
  * gfx1010-gfx1013 -> gfx10.1, gfx1030-gfx1036 -> gfx10.3, gfx1100-gfx1153 -> gfx11, gfx1200/gfx1201 -> gfx12. */
 CDISASM_API cdisasm_amdgpu_cpu_id CDISASM_CALL cdisasm_amdgpu_cpu_from_name(const char *name);
 /* The LLVM processor the CPU's tables were probed with ("gfx900"). */
