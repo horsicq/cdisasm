@@ -12,24 +12,22 @@ static const char *const la_fpr_abi[32] = {"fa0", "fa1", "fa2",  "fa3",  "fa4", 
                                            "ft3", "ft4", "ft5",  "ft6",  "ft7",  "ft8",  "ft9",  "ft10", "ft11", "ft12", "ft13",
                                            "ft14", "ft15", "fs0", "fs1", "fs2", "fs3", "fs4", "fs5", "fs6", "fs7"};
 
+/* Numeric names, constant (a lazily filled table raced between threads). */
+#define LA_R(p, t, u) p #t #u
+#define LA_R10(p, t) LA_R(p, t, 0), LA_R(p, t, 1), LA_R(p, t, 2), LA_R(p, t, 3), LA_R(p, t, 4), LA_R(p, t, 5), LA_R(p, t, 6), LA_R(p, t, 7), \
+    LA_R(p, t, 8), LA_R(p, t, 9)
+#define LA_R32(p) {LA_R10(p, ), LA_R10(p, 1), LA_R10(p, 2), LA_R(p, 3, 0), LA_R(p, 3, 1)}
+static const char *const la_numeric[8][32] = {{NULL}, LA_R32("r"), LA_R32("f"), LA_R32("vr"), LA_R32("xr"), LA_R32("fcc"), LA_R32("fcsr"), LA_R32("scr")};
+
 const char *CDISASM_CALL cdisasm_loongarch_register_name(uint32_t kind, uint32_t reg, uint32_t options)
 {
-    static const char *const prefix[] = {"", "r", "f", "vr", "xr", "fcc", "fcsr", "scr"};
-    static char numeric[8][32][8];
-    static int ready;
     uint32_t limit = kind == CDISASM_LOONGARCH_OP_FCC ? 8u : kind == CDISASM_LOONGARCH_OP_SCR ? 4u : 32u;
     if (kind < CDISASM_LOONGARCH_OP_GPR || kind > CDISASM_LOONGARCH_OP_SCR || reg >= limit) return NULL;
     if (!(options & CDISASM_LOONGARCH_FORMAT_NUMERIC)) {
         if (kind == CDISASM_LOONGARCH_OP_GPR) return la_gpr_abi[reg];
         if (kind == CDISASM_LOONGARCH_OP_FPR) return la_fpr_abi[reg];
     }
-    if (!ready) {
-        uint32_t k, r;
-        for (k = 1; k < 8; ++k)
-            for (r = 0; r < 32; ++r) snprintf(numeric[k][r], sizeof(numeric[k][r]), "%s%u", prefix[k], (unsigned)r);
-        ready = 1;
-    }
-    return numeric[kind][reg];
+    return la_numeric[kind][reg];
 }
 
 static size_t la_operand(const cdisasm_loongarch_operand *op, uint32_t options, char *text, size_t capacity)
@@ -53,7 +51,7 @@ size_t CDISASM_CALL cdisasm_loongarch_format_operand(const cdisasm_loongarch_ins
 {
     char tmp[48];
     size_t n;
-    if (!instruction || index >= instruction->operand_count) return 0;
+    if (!instruction || index >= instruction->operand_count || index >= CDISASM_LOONGARCH_MAX_OPERANDS) return 0;
     n = la_operand(&instruction->operand[index], options, tmp, sizeof(tmp));
     if (text && capacity) snprintf(text, capacity, "%s", tmp);
     return n;
@@ -67,7 +65,8 @@ size_t CDISASM_CALL cdisasm_loongarch_format(const cdisasm_loongarch_instruction
     const uint8_t *order;
     static const uint8_t identity[CDISASM_LOONGARCH_MAX_OPERANDS] = {0, 1, 2, 3};
     const char *name;
-    if (!instruction || instruction->form_id >= cdisasm_loongarch_form_count()) {
+    if (!instruction || instruction->form_id >= cdisasm_loongarch_form_count() || instruction->operand_count > CDISASM_LOONGARCH_MAX_OPERANDS ||
+        instruction->alias_id > cdisasm_loongarch_alias_count()) {
         if (text && capacity) text[0] = 0;
         return 0;
     }

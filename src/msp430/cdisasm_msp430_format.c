@@ -42,8 +42,13 @@ static size_t msp430_operand(const cdisasm_msp430_operand *op, uint32_t options,
 size_t CDISASM_CALL cdisasm_msp430_format_operand(const cdisasm_msp430_instruction *instruction, uint32_t index, uint32_t options,
                                                  char *text, size_t capacity)
 {
+    char tmp[48];
+    size_t n;
     if (!instruction || !instruction->length || index >= instruction->operand_count) return 0;
-    return msp430_operand(&instruction->operand[index], options, text, capacity);
+    /* through a local buffer: text may be NULL with any capacity (length query), as in format() */
+    n = msp430_operand(&instruction->operand[index], options, tmp, sizeof(tmp));
+    if (text && capacity) snprintf(text, capacity, "%s", tmp);
+    return n;
 }
 
 size_t CDISASM_CALL cdisasm_msp430_format(const cdisasm_msp430_instruction *instruction, uint32_t options, char *text, size_t capacity)

@@ -159,8 +159,9 @@ int CDISASM_CALL cdisasm_hppa_token_insert(const cdisasm_hppa_token *token, int6
     uint64_t v;
     uint32_t i, w;
     if (!token || !word) return 0;
-    v = (uint64_t)(value - token->bias);
-    if (token->kind == CDISASM_HPPA_TOKEN_UHEX_SUB || token->kind == CDISASM_HPPA_TOKEN_UDEC_SUB) v = (uint64_t)((int64_t)token->bias - value);
+    /* unsigned: value can be any 64-bit number (an assembler operand), and value - bias must not overflow */
+    v = (uint64_t)value - (uint64_t)(int64_t)token->bias;
+    if (token->kind == CDISASM_HPPA_TOKEN_UHEX_SUB || token->kind == CDISASM_HPPA_TOKEN_UDEC_SUB) v = (uint64_t)(int64_t)token->bias - (uint64_t)value;
     else if (token->scale) {
         if (v & ((UINT64_C(1) << token->scale) - 1u)) return 0;
         v = (uint64_t)((int64_t)v >> token->scale);
@@ -204,9 +205,18 @@ static void hppa_flags(const cdisasm_hppa_form *form, cdisasm_hppa_instruction *
         }
         if ((f & CDISASM_HPPA_FORM_IND) && !(f & CDISASM_HPPA_FORM_LINK)) {
             const char *n = hppa_names[form->name_id];
-            /* bv r0(rp) / bve (rp): return */
-            if (!strcmp(n, "bv") && in->field_count >= 2 && in->field[0].reg == 0 && in->field[in->field_count - 1].reg == 2)
-                flags |= CDISASM_HPPA_FLAG_RETURN;
+            /* bv r0(rp) / bve (rp): return. The index and base registers are
+             * the first and the last GPR of the text (field 0 is the ",n" completer) */
+            if (!strcmp(n, "bv")) {
+                int index = -1, base = -1, gprs = 0;
+                for (i = 0; i < in->field_count; ++i)
+                    if (in->field[i].kind == CDISASM_HPPA_TOKEN_GPR) {
+                        if (index < 0) index = in->field[i].reg;
+                        base = in->field[i].reg;
+                        ++gprs;
+                    }
+                if (gprs == 2 && index == 0 && base == 2) flags |= CDISASM_HPPA_FLAG_RETURN;
+            }
             if (!strcmp(n, "bve") && in->field_count >= 1 && in->field[in->field_count - 1].reg == 2) flags |= CDISASM_HPPA_FLAG_RETURN;
         }
     }

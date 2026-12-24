@@ -93,7 +93,7 @@ size_t CDISASM_CALL cdisasm_z8000_format(const cdisasm_z8000_instruction *instru
     uint32_t i;
     const char *name;
     int first = 1;
-    if (!instruction || instruction->form_id >= cdisasm_z8000_form_count()) {
+    if (!instruction || !instruction->length || instruction->form_id >= cdisasm_z8000_form_count()) {
         if (text && capacity) text[0] = 0;
         return 0;
     }

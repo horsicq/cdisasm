@@ -7,16 +7,11 @@
 
 const char *CDISASM_CALL cdisasm_xtensa_register_name(uint32_t type, uint32_t reg)
 {
-    static const char prefix[] = {0, 'a', 'f', 'b', 'm'};
-    static char names[5][16][4];
-    static int ready;
+    /* constant tables: no lazily filled static buffer (a data race between threads) */
+#define XT_REGS(p) {p "0", p "1", p "2", p "3", p "4", p "5", p "6", p "7", p "8", p "9", p "10", p "11", p "12", p "13", p "14", p "15"}
+    static const char *const names[5][16] = {{NULL}, XT_REGS("a"), XT_REGS("f"), XT_REGS("b"), XT_REGS("m")};
+#undef XT_REGS
     if (type < CDISASM_XTENSA_OP_AR || type > CDISASM_XTENSA_OP_MR || reg >= (type == CDISASM_XTENSA_OP_MR ? 4u : 16u)) return NULL;
-    if (!ready) {
-        uint32_t k, r;
-        for (k = 1; k < 5; ++k)
-            for (r = 0; r < 16; ++r) snprintf(names[k][r], sizeof(names[k][r]), "%c%u", prefix[k], (unsigned)r);
-        ready = 1;
-    }
     return names[type][reg];
 }
 
