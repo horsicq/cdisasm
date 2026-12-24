@@ -37,7 +37,7 @@ static void sh_operand_text(const cdisasm_sh_operand_spec *spec, const cdisasm_s
 }
 
 /* Renders form_id's template with operands[0..] */
-static void sh_render(sh_text *t, uint32_t form_id, const cdisasm_sh_operand *operands)
+static void sh_render(sh_text *t, uint32_t form_id, const cdisasm_sh_operand *operands, uint32_t available)
 {
     const cdisasm_sh_form *form = &cdisasm_sh_forms()[form_id];
     const char *p = cdisasm_sh_template(form->template_id);
@@ -45,6 +45,10 @@ static void sh_render(sh_text *t, uint32_t form_id, const cdisasm_sh_operand *op
     for (; p && *p; ++p) {
         unsigned char c = (unsigned char)*p;
         if (c >= 1 && c <= CDISASM_SH_MAX_OPERANDS && c <= form->operand_count) {
+            if (c > available) {
+                sh_put(t, "?");
+                continue;
+            }
             sh_operand_text(&cdisasm_sh_operand_specs()[form->first_operand + c - 1], &operands[c - 1], op, sizeof(op));
             sh_put(t, op);
         } else {
@@ -67,7 +71,7 @@ size_t CDISASM_CALL cdisasm_sh_format(const cdisasm_sh_instruction *instruction,
     if (instruction->parallel) {
         uint32_t used = 0, first = instruction->word >> 16;
         if (instruction->form_id != CDISASM_SH_NO_FORM && instruction->form_id < cdisasm_sh_form_count()) {
-            sh_render(&t, instruction->form_id, instruction->operand);
+            sh_render(&t, instruction->form_id, instruction->operand, instruction->operand_count);
             used = cdisasm_sh_forms()[instruction->form_id].operand_count;
         } else {
             snprintf(tmp, sizeof(tmp), ".word 0x%x", (unsigned)(instruction->word & 0xFFFFu));
@@ -76,7 +80,7 @@ size_t CDISASM_CALL cdisasm_sh_format(const cdisasm_sh_instruction *instruction,
         if (first & 0x3FFu) {
             sh_put(&t, " ");
             if (instruction->move_form_id != CDISASM_SH_NO_FORM && instruction->move_form_id < cdisasm_sh_form_count()) {
-                sh_render(&t, instruction->move_form_id, instruction->operand + used);
+                sh_render(&t, instruction->move_form_id, instruction->operand + used, instruction->operand_count > used ? instruction->operand_count - used : 0u);
             } else {
                 snprintf(tmp, sizeof(tmp), ".word 0x%04x", (unsigned)first);
                 sh_put(&t, tmp);
@@ -85,7 +89,7 @@ size_t CDISASM_CALL cdisasm_sh_format(const cdisasm_sh_instruction *instruction,
         return t.length;
     }
     if (instruction->form_id >= cdisasm_sh_form_count()) return 0;
-    sh_render(&t, instruction->form_id, instruction->operand);
+    sh_render(&t, instruction->form_id, instruction->operand, instruction->operand_count);
     if ((instruction->flags & CDISASM_SH_FLAG_LITERAL) && !(options & CDISASM_SH_FORMAT_NO_LITERAL)) {
         snprintf(tmp, sizeof(tmp), " ! %x", (unsigned)instruction->literal);
         sh_put(&t, tmp);
@@ -125,6 +129,6 @@ size_t CDISASM_CALL cdisasm_sh_format_form(uint32_t form_id, uint32_t word, uint
         else
             in.operand[i].value = spec->scale * v + spec->offset;
     }
-    sh_render(&t, form_id, in.operand);
+    sh_render(&t, form_id, in.operand, CDISASM_SH_MAX_OPERANDS);
     return t.length;
 }

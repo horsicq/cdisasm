@@ -90,7 +90,7 @@ typedef cdisasm_cpu_id cdisasm_sh_cpu_id;
 #define CDISASM_SH_FLAG_QUIRK 0x01u      /* (also) a parallel word with an undefined half */
 #define CDISASM_SH_FLAG_LITERAL 0x1000u  /* literal (the PC-relative datum) was in the buffer */
 
-#define CDISASM_SH_MAX_OPERANDS 8u
+#define CDISASM_SH_MAX_OPERANDS 12u /* parallel words: up to 6 ALU + 4 move operands */
 #define CDISASM_SH_MAX_SEGMENTS 3u
 #define CDISASM_SH_NO_FORM 0xFFFFu
 

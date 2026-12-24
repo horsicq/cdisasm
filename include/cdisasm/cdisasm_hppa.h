@@ -61,7 +61,7 @@ typedef cdisasm_cpu_id cdisasm_hppa_cpu_id;
 #define CDISASM_HPPA_TOKEN_SDEC 10u    /* signed number, decimal */
 #define CDISASM_HPPA_TOKEN_REL 11u     /* branch target: address + 8 + value */
 #define CDISASM_HPPA_TOKEN_TABLE 12u   /* completer: the value selects a string of a table */
-#define CDISASM_HPPA_TOKEN_FPR_X 13u   /* floating-point register in fmpyadd/fmpysub (fr16-fr31 or the L/R halves) */
+#define CDISASM_HPPA_TOKEN_FPR_X 13u   /* single-precision register of fmpyadd/fmpysub: fr16-fr31 and the R half (printed only with FORMAT_PERCENT, as GNU objdump leaves it out) */
 #define CDISASM_HPPA_TOKEN_UHEX_SUB 14u /* number = bias - field, hexadecimal */
 #define CDISASM_HPPA_TOKEN_UDEC_SUB 15u /* number = bias - field, decimal (bit positions such as 31-p, lengths such as 32-len) */
 #define CDISASM_HPPA_TOKEN_KIND_COUNT 16u
@@ -196,7 +196,7 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_hppa_token_mask(const cdisasm_hppa_tok
  * the syntax xxasm and GNU as read). */
 #define CDISASM_HPPA_FORMAT_HEX_PREFIX 0x01u  /* "0x" before hexadecimal numbers */
 #define CDISASM_HPPA_FORMAT_NUMERIC 0x02u     /* r2/r27/r28/r29/r30 instead of rp/dp/ret0/ret1/sp */
-#define CDISASM_HPPA_FORMAT_PERCENT 0x04u     /* "%r1", "%sr0", "%fr4", "%cr11" (GNU as register syntax) */
+#define CDISASM_HPPA_FORMAT_PERCENT 0x04u     /* "%r1", "%sr0", "%fr4", "%sar" (GNU as register syntax; %cr0 and %cr10 by number) */
 CDISASM_API size_t CDISASM_CALL cdisasm_hppa_format(const cdisasm_hppa_instruction *instruction, uint32_t options, char *text, size_t capacity);
 /* One token of the text (completers included), as cdisasm_hppa_format prints it. */
 CDISASM_API size_t CDISASM_CALL cdisasm_hppa_format_field(const cdisasm_hppa_instruction *instruction, uint32_t index, uint32_t options, char *text,

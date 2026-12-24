@@ -118,6 +118,8 @@ typedef cdisasm_cpu_id cdisasm_rx_cpu_id;
 #define CDISASM_RX_FORM_NOP_ALIAS 0x10u /* objdump prints "nop ; <instruction>" */
 #define CDISASM_RX_FORM_JUMP 0x20u
 #define CDISASM_RX_FORM_DOUBLE 0x40u
+#define CDISASM_RX_FORM_ALTERNATIVE 0x80u /* a memory-operand form used with a register (ld 3) or an li-sized immediate form:
+                                         * rx-elf-as prefers a dedicated form of the same length */
 
 /* Instruction flags. */
 #define CDISASM_RX_FLAG_BRANCH 0x01u      /* any control transfer */

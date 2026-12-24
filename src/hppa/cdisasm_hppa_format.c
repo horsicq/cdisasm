@@ -50,8 +50,10 @@ const char *CDISASM_CALL cdisasm_hppa_register_name(uint32_t kind, uint32_t reg,
             }
             return (options & CDISASM_HPPA_FORMAT_NUMERIC) ? hppa_gpr_numeric[reg] : hppa_gpr[reg];
         case CDISASM_HPPA_TOKEN_FPR:
-        case CDISASM_HPPA_TOKEN_FPR_HALF:
-        case CDISASM_HPPA_TOKEN_FPR_X: return hppa_fpr_name(reg, options, buffer, sizeof(buffer));
+        case CDISASM_HPPA_TOKEN_FPR_HALF: return hppa_fpr_name(reg, options, buffer, sizeof(buffer));
+        case CDISASM_HPPA_TOKEN_FPR_X:
+            /* GNU objdump leaves out the R half of fmpyadd/fmpysub single operands */
+            return hppa_fpr_name((options & CDISASM_HPPA_FORMAT_PERCENT) ? reg : (reg & ~1u), options, buffer, sizeof(buffer));
         case CDISASM_HPPA_TOKEN_SR:
         case CDISASM_HPPA_TOKEN_SR_OPT:
             if (reg >= 8) return NULL;
@@ -60,8 +62,9 @@ const char *CDISASM_CALL cdisasm_hppa_register_name(uint32_t kind, uint32_t reg,
         case CDISASM_HPPA_TOKEN_CR:
             if (reg >= 32) return NULL;
             if (options & CDISASM_HPPA_FORMAT_PERCENT) {
-                snprintf(buffer, sizeof(buffer), "%%%s", (options & CDISASM_HPPA_FORMAT_NUMERIC) ? "cr" : hppa_cr[reg]);
-                if (options & CDISASM_HPPA_FORMAT_NUMERIC) snprintf(buffer, sizeof(buffer), "%%cr%u", (unsigned)reg);
+                /* GNU as has no %rctr and %ccr: cr0 and cr10 by number */
+                if ((options & CDISASM_HPPA_FORMAT_NUMERIC) || reg == 0 || reg == 10) snprintf(buffer, sizeof(buffer), "%%cr%u", (unsigned)reg);
+                else snprintf(buffer, sizeof(buffer), "%%%s", hppa_cr[reg]);
                 return buffer;
             }
             if (options & CDISASM_HPPA_FORMAT_NUMERIC) {
