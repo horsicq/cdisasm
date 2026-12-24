@@ -20,58 +20,92 @@ static const char *const hppa_cr[32] = {"rctr", "cr1",  "cr2",  "cr3",  "cr4",  
                                         "sar",  "pidr3", "pidr4", "iva", "eiem", "itmr", "pcsq", "pcoq", "iir",  "isr",   "ior",
                                         "ipsw", "eirr", "tr0",  "tr1",  "tr2",  "tr3",  "tr4",  "tr5",  "tr6",   "tr7"};
 
-/* Floating-point register index = register * 2 + (1 for the right half); fr0 to fr3
- * hold the status and exception registers, which objdump prints as fr0 and fpe1-fpe7. */
-static const char *hppa_fpr_name(uint32_t index, uint32_t options, char *buffer, size_t capacity)
-{
-    if (index >= 64) return NULL;
-    if (options & CDISASM_HPPA_FORMAT_PERCENT) {
-        snprintf(buffer, capacity, "%%fr%u%s", (unsigned)(index >> 1), (index & 1u) ? "R" : "");
-        return buffer;
-    }
-    if (index == 0) return "fr0";
-    if (index < 8) {
-        snprintf(buffer, capacity, "fpe%u", (unsigned)index);
-        return buffer;
-    }
-    snprintf(buffer, capacity, "fr%u%s", (unsigned)(index >> 1), (index & 1u) ? "R" : "");
-    return buffer;
-}
+/* Every name as a constant string (no static buffer, so formatting is
+ * thread-safe and a returned name stays valid). Floating-point register
+ * index = register * 2 + (1 for the right half); fr0 to fr3 hold the status
+ * and exception registers, which objdump prints as fr0 and fpe1-fpe7. */
+static const char *const hppa_gpr_percent[32] = {
+    "%r0", "%r1", "%rp", "%r3", "%r4", "%r5", "%r6", "%r7",
+    "%r8", "%r9", "%r10", "%r11", "%r12", "%r13", "%r14", "%r15",
+    "%r16", "%r17", "%r18", "%r19", "%r20", "%r21", "%r22", "%r23",
+    "%r24", "%r25", "%r26", "%dp", "%ret0", "%ret1", "%sp", "%r31",
+};
+static const char *const hppa_gpr_numeric_percent[32] = {
+    "%r0", "%r1", "%r2", "%r3", "%r4", "%r5", "%r6", "%r7",
+    "%r8", "%r9", "%r10", "%r11", "%r12", "%r13", "%r14", "%r15",
+    "%r16", "%r17", "%r18", "%r19", "%r20", "%r21", "%r22", "%r23",
+    "%r24", "%r25", "%r26", "%r27", "%r28", "%r29", "%r30", "%r31",
+};
+static const char *const hppa_fpr[64] = {
+    "fr0", "fpe1", "fpe2", "fpe3", "fpe4", "fpe5", "fpe6", "fpe7",
+    "fr4", "fr4R", "fr5", "fr5R", "fr6", "fr6R", "fr7", "fr7R",
+    "fr8", "fr8R", "fr9", "fr9R", "fr10", "fr10R", "fr11", "fr11R",
+    "fr12", "fr12R", "fr13", "fr13R", "fr14", "fr14R", "fr15", "fr15R",
+    "fr16", "fr16R", "fr17", "fr17R", "fr18", "fr18R", "fr19", "fr19R",
+    "fr20", "fr20R", "fr21", "fr21R", "fr22", "fr22R", "fr23", "fr23R",
+    "fr24", "fr24R", "fr25", "fr25R", "fr26", "fr26R", "fr27", "fr27R",
+    "fr28", "fr28R", "fr29", "fr29R", "fr30", "fr30R", "fr31", "fr31R",
+};
+static const char *const hppa_fpr_percent[64] = {
+    "%fr0", "%fr0R", "%fr1", "%fr1R", "%fr2", "%fr2R", "%fr3", "%fr3R",
+    "%fr4", "%fr4R", "%fr5", "%fr5R", "%fr6", "%fr6R", "%fr7", "%fr7R",
+    "%fr8", "%fr8R", "%fr9", "%fr9R", "%fr10", "%fr10R", "%fr11", "%fr11R",
+    "%fr12", "%fr12R", "%fr13", "%fr13R", "%fr14", "%fr14R", "%fr15", "%fr15R",
+    "%fr16", "%fr16R", "%fr17", "%fr17R", "%fr18", "%fr18R", "%fr19", "%fr19R",
+    "%fr20", "%fr20R", "%fr21", "%fr21R", "%fr22", "%fr22R", "%fr23", "%fr23R",
+    "%fr24", "%fr24R", "%fr25", "%fr25R", "%fr26", "%fr26R", "%fr27", "%fr27R",
+    "%fr28", "%fr28R", "%fr29", "%fr29R", "%fr30", "%fr30R", "%fr31", "%fr31R",
+};
+static const char *const hppa_sr[8] = {
+    "sr0", "sr1", "sr2", "sr3", "sr4", "sr5", "sr6", "sr7",
+};
+static const char *const hppa_sr_percent[8] = {
+    "%sr0", "%sr1", "%sr2", "%sr3", "%sr4", "%sr5", "%sr6", "%sr7",
+};
+static const char *const hppa_cr_numeric[32] = {
+    "cr0", "cr1", "cr2", "cr3", "cr4", "cr5", "cr6", "cr7",
+    "cr8", "cr9", "cr10", "cr11", "cr12", "cr13", "cr14", "cr15",
+    "cr16", "cr17", "cr18", "cr19", "cr20", "cr21", "cr22", "cr23",
+    "cr24", "cr25", "cr26", "cr27", "cr28", "cr29", "cr30", "cr31",
+};
+static const char *const hppa_cr_numeric_percent[32] = {
+    "%cr0", "%cr1", "%cr2", "%cr3", "%cr4", "%cr5", "%cr6", "%cr7",
+    "%cr8", "%cr9", "%cr10", "%cr11", "%cr12", "%cr13", "%cr14", "%cr15",
+    "%cr16", "%cr17", "%cr18", "%cr19", "%cr20", "%cr21", "%cr22", "%cr23",
+    "%cr24", "%cr25", "%cr26", "%cr27", "%cr28", "%cr29", "%cr30", "%cr31",
+};
+static const char *const hppa_cr_percent[32] = {
+    "%cr0", "%cr1", "%cr2", "%cr3", "%cr4", "%cr5", "%cr6", "%cr7",
+    "%pidr1", "%pidr2", "%cr10", "%sar", "%pidr3", "%pidr4", "%iva", "%eiem",
+    "%itmr", "%pcsq", "%pcoq", "%iir", "%isr", "%ior", "%ipsw", "%eirr",
+    "%tr0", "%tr1", "%tr2", "%tr3", "%tr4", "%tr5", "%tr6", "%tr7",
+};
 
 const char *CDISASM_CALL cdisasm_hppa_register_name(uint32_t kind, uint32_t reg, uint32_t options)
 {
-    static char buffer[16];
+    int percent = (options & CDISASM_HPPA_FORMAT_PERCENT) != 0, numeric = (options & CDISASM_HPPA_FORMAT_NUMERIC) != 0;
     switch (kind) {
         case CDISASM_HPPA_TOKEN_GPR:
             if (reg >= 32) return NULL;
-            if (options & CDISASM_HPPA_FORMAT_PERCENT) {
-                snprintf(buffer, sizeof(buffer), "%%%s", (options & CDISASM_HPPA_FORMAT_NUMERIC) ? hppa_gpr_numeric[reg] : hppa_gpr[reg]);
-                return buffer;
-            }
-            return (options & CDISASM_HPPA_FORMAT_NUMERIC) ? hppa_gpr_numeric[reg] : hppa_gpr[reg];
+            if (percent) return numeric ? hppa_gpr_numeric_percent[reg] : hppa_gpr_percent[reg];
+            return numeric ? hppa_gpr_numeric[reg] : hppa_gpr[reg];
         case CDISASM_HPPA_TOKEN_FPR:
-        case CDISASM_HPPA_TOKEN_FPR_HALF: return hppa_fpr_name(reg, options, buffer, sizeof(buffer));
+        case CDISASM_HPPA_TOKEN_FPR_HALF:
+            if (reg >= 64) return NULL;
+            return percent ? hppa_fpr_percent[reg] : hppa_fpr[reg];
         case CDISASM_HPPA_TOKEN_FPR_X:
             /* GNU objdump leaves out the R half of fmpyadd/fmpysub single operands */
-            return hppa_fpr_name((options & CDISASM_HPPA_FORMAT_PERCENT) ? reg : (reg & ~1u), options, buffer, sizeof(buffer));
+            if (reg >= 64) return NULL;
+            return percent ? hppa_fpr_percent[reg] : hppa_fpr[reg & ~1u];
         case CDISASM_HPPA_TOKEN_SR:
         case CDISASM_HPPA_TOKEN_SR_OPT:
             if (reg >= 8) return NULL;
-            snprintf(buffer, sizeof(buffer), "%ssr%u", (options & CDISASM_HPPA_FORMAT_PERCENT) ? "%" : "", (unsigned)reg);
-            return buffer;
+            return percent ? hppa_sr_percent[reg] : hppa_sr[reg];
         case CDISASM_HPPA_TOKEN_CR:
             if (reg >= 32) return NULL;
-            if (options & CDISASM_HPPA_FORMAT_PERCENT) {
-                /* GNU as has no %rctr and %ccr: cr0 and cr10 by number */
-                if ((options & CDISASM_HPPA_FORMAT_NUMERIC) || reg == 0 || reg == 10) snprintf(buffer, sizeof(buffer), "%%cr%u", (unsigned)reg);
-                else snprintf(buffer, sizeof(buffer), "%%%s", hppa_cr[reg]);
-                return buffer;
-            }
-            if (options & CDISASM_HPPA_FORMAT_NUMERIC) {
-                snprintf(buffer, sizeof(buffer), "cr%u", (unsigned)reg);
-                return buffer;
-            }
-            return hppa_cr[reg];
+            /* GNU as has no %rctr and %ccr: cr0 and cr10 by number */
+            if (percent) return numeric ? hppa_cr_numeric_percent[reg] : hppa_cr_percent[reg];
+            return numeric ? hppa_cr_numeric[reg] : hppa_cr[reg];
         default: return NULL;
     }
 }

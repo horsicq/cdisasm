@@ -111,8 +111,13 @@ static void riscv_operand(riscv_text *t, const cdisasm_riscv_instruction *in, co
             else riscv_put(t, name);
             break;
         case CDISASM_RISCV_OP_BASE: case CDISASM_RISCV_OP_BASEC: case CDISASM_RISCV_OP_BASESP:
+            name = cdisasm_riscv_register_name(op->type, op->reg, options);
+            if (!name) {
+                t->ok = 0;
+                break;
+            }
             riscv_put(t, "(");
-            riscv_put(t, cdisasm_riscv_register_name(op->type, op->reg, options));
+            riscv_put(t, name);
             riscv_put(t, ")");
             break;
         case CDISASM_RISCV_OP_SIMM: case CDISASM_RISCV_OP_UIMM: case CDISASM_RISCV_OP_NZSIMM: case CDISASM_RISCV_OP_NZUIMM: case CDISASM_RISCV_OP_ZIMM:
@@ -184,6 +189,7 @@ typedef struct riscv_view {
     const char *name;
     unsigned count;
     cdisasm_riscv_operand op[CDISASM_RISCV_MAX_OPERANDS];
+    char name_buffer[16]; /* built alias names (fmv.d, ...) */
 } riscv_view;
 
 /* Compressed form -> base mnemonic and operand template: a digit copies
@@ -401,9 +407,7 @@ static void riscv_alias(riscv_view *v, uint32_t xlen)
         const char *kind = n[5] == '.' ? "fmv" : n[5] == 'n' ? "fneg" : n[5] == 'x' ? "fabs" : NULL;
         const char *precision = strchr(n, '.');
         if (kind && precision && strlen(kind) + strlen(precision) < sizeof(fp)) {
-            static char names[4][16];
-            static unsigned next;
-            char *out = names[next++ & 3u];
+            char *out = v->name_buffer;
             strcpy(out, kind);
             strcat(out, precision);
             riscv_pick(v, out, "01");

@@ -33,8 +33,8 @@ static size_t h8300_token(const cdisasm_h8300_instruction *in, uint32_t index, c
             else snprintf(buf, size, "0x%llx", (unsigned long long)(op->value < 0 ? (uint64_t)op->value & 0xFFFFFFFFu : (uint64_t)op->value));
             break;
         case CDISASM_H8300_OP_TARGET:
-            if (op->displacement) snprintf(buf, size, ".%+lld (0x%x)", (long long)op->displacement, (unsigned)(uint32_t)op->value);
-            else snprintf(buf, size, ".0 (0x%x)", (unsigned)(uint32_t)op->value);
+            if (op->displacement) snprintf(buf, size, ".%+lld (0x%llx)", (long long)op->displacement, (unsigned long long)(uint64_t)op->value);
+            else snprintf(buf, size, ".0 (0x%llx)", (unsigned long long)(uint64_t)op->value);
             break;
         default: return 0;
     }

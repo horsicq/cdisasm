@@ -69,6 +69,7 @@ typedef cdisasm_cpu_id cdisasm_h8300_cpu_id;
 #define CDISASM_H8300_FLAG_RETURN 0x08u
 #define CDISASM_H8300_FLAG_JUMP 0x10u
 #define CDISASM_H8300_FLAG_INDIRECT 0x20u /* target in a register or memory */
+#define CDISASM_H8300_FLAG_ALTERNATIVE 0x40u /* another encoding of a text a canonical form has (assemblers use it last) */
 
 #define CDISASM_H8300_MAX_OPERANDS 6u
 #define CDISASM_H8300_MAX_LENGTH 16u

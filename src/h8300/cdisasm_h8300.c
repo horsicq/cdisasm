@@ -190,7 +190,8 @@ static int h8300_operand(const cdisasm_h8300_opspec *s, const uint8_t *code, uin
         case CDISASM_H8300_OP_TARGET:
             op->type = CDISASM_H8300_OP_TARGET;
             op->displacement = h8300_value(s, f);
-            op->value = (int64_t)(uint32_t)(address + s->pc_add + (uint64_t)op->displacement);
+            /* objdump adds in 64 bits: no wrap at 32 bits (".-128 (0xffffffffffffff92)" near 0) */
+            op->value = (int64_t)(address + s->pc_add + (uint64_t)op->displacement);
             return 1;
         default: return 0;
     }

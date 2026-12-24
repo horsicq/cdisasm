@@ -211,7 +211,7 @@ const char *CDISASM_CALL cdisasm_riscv_name(uint32_t name_id)
 
 typedef struct riscv_csr_range {
     uint16_t first;
-    uint16_t count;  /* numbered family: name followed by first_index + i */
+    uint16_t count;  /* numbered family: names in riscv_csr_families */
     uint8_t first_index;
     uint8_t rv32_only;
     const char *name;
@@ -275,12 +275,47 @@ static const riscv_csr_range riscv_csrs[] = {
     {0x7b0, 1, 0, 0, "dcsr"}, {0x7b1, 1, 0, 0, "dpc"}, {0x7b2, 1, 0, 0, "dscratch0"}, {0x7b3, 1, 0, 0, "dscratch1"},
 };
 
+/* Names of the numbered families (constant: no shared buffer, so the
+ * decoder and formatter are reentrant). */
+#define RISCV_N(p, t, u, s) p #t #u s
+#define RISCV_N10(p, t, s) RISCV_N(p, t, 0, s), RISCV_N(p, t, 1, s), RISCV_N(p, t, 2, s), RISCV_N(p, t, 3, s), RISCV_N(p, t, 4, s), \
+    RISCV_N(p, t, 5, s), RISCV_N(p, t, 6, s), RISCV_N(p, t, 7, s), RISCV_N(p, t, 8, s), RISCV_N(p, t, 9, s)
+#define RISCV_N0_3(p, s) RISCV_N(p, , 0, s), RISCV_N(p, , 1, s), RISCV_N(p, , 2, s), RISCV_N(p, , 3, s)
+#define RISCV_N3_31(p, s) RISCV_N(p, , 3, s), RISCV_N(p, , 4, s), RISCV_N(p, , 5, s), RISCV_N(p, , 6, s), RISCV_N(p, , 7, s), \
+    RISCV_N(p, , 8, s), RISCV_N(p, , 9, s), RISCV_N10(p, 1, s), RISCV_N10(p, 2, s), RISCV_N(p, 3, 0, s), RISCV_N(p, 3, 1, s)
+
+static const char *const riscv_csr_hpmcounter[29] = {RISCV_N3_31("hpmcounter", "")};
+static const char *const riscv_csr_hpmcounterh[29] = {RISCV_N3_31("hpmcounter", "h")};
+static const char *const riscv_csr_sstateen[4] = {RISCV_N0_3("sstateen", "")};
+static const char *const riscv_csr_hstateen[4] = {RISCV_N0_3("hstateen", "")};
+static const char *const riscv_csr_hstateenh[4] = {RISCV_N0_3("hstateen", "h")};
+static const char *const riscv_csr_mstateen[4] = {RISCV_N0_3("mstateen", "")};
+static const char *const riscv_csr_mstateenh[4] = {RISCV_N0_3("mstateen", "h")};
+static const char *const riscv_csr_mhpmevent[29] = {RISCV_N3_31("mhpmevent", "")};
+static const char *const riscv_csr_mhpmeventh[29] = {RISCV_N3_31("mhpmevent", "h")};
+static const char *const riscv_csr_pmpcfg[16] = {RISCV_N10("pmpcfg", , ""), RISCV_N("pmpcfg", 1, 0, ""), RISCV_N("pmpcfg", 1, 1, ""),
+                                                  RISCV_N("pmpcfg", 1, 2, ""), RISCV_N("pmpcfg", 1, 3, ""), RISCV_N("pmpcfg", 1, 4, ""),
+                                                  RISCV_N("pmpcfg", 1, 5, "")};
+static const char *const riscv_csr_pmpaddr[64] = {RISCV_N10("pmpaddr", , ""), RISCV_N10("pmpaddr", 1, ""), RISCV_N10("pmpaddr", 2, ""),
+                                                   RISCV_N10("pmpaddr", 3, ""), RISCV_N10("pmpaddr", 4, ""), RISCV_N10("pmpaddr", 5, ""),
+                                                   RISCV_N("pmpaddr", 6, 0, ""), RISCV_N("pmpaddr", 6, 1, ""), RISCV_N("pmpaddr", 6, 2, ""),
+                                                   RISCV_N("pmpaddr", 6, 3, "")};
+static const char *const riscv_csr_mhpmcounter[29] = {RISCV_N3_31("mhpmcounter", "")};
+static const char *const riscv_csr_mhpmcounterh[29] = {RISCV_N3_31("mhpmcounter", "h")};
+
+static const struct {
+    uint16_t first;
+    const char *const *names;
+} riscv_csr_families[] = {
+    {0xc03, riscv_csr_hpmcounter}, {0xc83, riscv_csr_hpmcounterh}, {0x10c, riscv_csr_sstateen}, {0x60c, riscv_csr_hstateen},
+    {0x61c, riscv_csr_hstateenh}, {0x30c, riscv_csr_mstateen}, {0x31c, riscv_csr_mstateenh}, {0x323, riscv_csr_mhpmevent},
+    {0x723, riscv_csr_mhpmeventh}, {0x3a0, riscv_csr_pmpcfg}, {0x3b0, riscv_csr_pmpaddr}, {0xb03, riscv_csr_mhpmcounter},
+    {0xb83, riscv_csr_mhpmcounterh},
+};
+
 const char *CDISASM_CALL cdisasm_riscv_csr_name(uint32_t csr, uint32_t xlen)
 {
-    /* Numbered families are built into a small rotating buffer. */
-    static char buffers[4][24];
-    static unsigned next;
-    size_t i;
+    size_t i, k;
     for (i = 0; i < sizeof(riscv_csrs) / sizeof(riscv_csrs[0]); ++i) {
         const riscv_csr_range *r = &riscv_csrs[i];
         if (csr < r->first || csr >= (uint32_t)r->first + r->count) continue;
@@ -288,25 +323,31 @@ const char *CDISASM_CALL cdisasm_riscv_csr_name(uint32_t csr, uint32_t xlen)
         if (r->count == 1) return r->name;
         /* pmpcfg1/3/... exist only on RV32. */
         if (r->first == 0x3a0 && ((csr - r->first) & 1u) && xlen != 32) return NULL;
-        {
-            char *out = buffers[next++ & 3u];
-            unsigned index = r->first_index + (csr - r->first);
-            const char *hash = strchr(r->name, '#');
-            size_t prefix = hash ? (size_t)(hash - r->name) : strlen(r->name);
-            size_t n = 0;
-            memcpy(out, r->name, prefix);
-            n = prefix;
-            if (index >= 10) out[n++] = (char)('0' + index / 10);
-            out[n++] = (char)('0' + index % 10);
-            if (hash) {
-                strcpy(out + n, hash + 1);
-            } else {
-                out[n] = 0;
-            }
-            return out;
-        }
+        for (k = 0; k < sizeof(riscv_csr_families) / sizeof(riscv_csr_families[0]); ++k)
+            if (riscv_csr_families[k].first == r->first) return riscv_csr_families[k].names[csr - r->first];
+        return NULL;
     }
     return NULL;
+}
+
+int CDISASM_CALL cdisasm_riscv_csr_from_name(const char *name, uint32_t xlen)
+{
+    size_t i, k;
+    if (!name) return -1;
+    for (i = 0; i < sizeof(riscv_csrs) / sizeof(riscv_csrs[0]); ++i) {
+        const riscv_csr_range *r = &riscv_csrs[i];
+        const char *const *names = NULL;
+        if (r->count > 1)
+            for (k = 0; k < sizeof(riscv_csr_families) / sizeof(riscv_csr_families[0]); ++k)
+                if (riscv_csr_families[k].first == r->first) names = riscv_csr_families[k].names;
+        for (k = 0; k < r->count; ++k) {
+            uint32_t csr = (uint32_t)r->first + (uint32_t)k;
+            const char *n = r->count == 1 ? r->name : names ? names[k] : NULL;
+            /* The match must also be the name this XLEN gives the number. */
+            if (n && !strcmp(n, name) && cdisasm_riscv_csr_name(csr, xlen) == n) return (int)csr;
+        }
+    }
+    return -1;
 }
 
 /* ---- decoding -------------------------------------------------------------- */

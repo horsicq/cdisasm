@@ -276,7 +276,11 @@ uint32_t CDISASM_CALL cdisasm_ve_decode(cdisasm_ve_cpu_id cpu_id, uint32_t mode,
     uint64_t w = 0;
     uint32_t i;
     (void)mode, (void)flags;
-    if (!in || !code || code_size < 8u || !cdisasm_ve_cpu_name(cpu_id)) return 0;
+    if (!in) return 0;
+    if (!code || code_size < 8u || !cdisasm_ve_cpu_name(cpu_id)) {
+        memset(in, 0, sizeof(*in)); /* as the other backends: no stale fields on a failed decode */
+        return 0;
+    }
     for (i = 0; i < 8u; ++i) w |= (uint64_t)code[i] << (8u * i);
     return cdisasm_ve_decode_word(w, address, in);
 }

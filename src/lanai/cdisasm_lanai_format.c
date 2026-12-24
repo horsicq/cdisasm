@@ -5,21 +5,17 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char *const lanai_registers[32] = {"r0",  "r1",  "pc",  "r3",  "sp",  "fp",  "r6",  "r7",  "rv",  "r9",  "rr1",
-                                                "rr2", "r12", "r13", "r14", "rca", "r16", "r17", "r18", "r19", "r20", "r21",
-                                                "r22", "r23", "r24", "r25", "r26", "r27", "r28", "r29", "r30", "r31"};
+/* constant names (no lazily filled static buffer: decode and format are thread-safe) */
+static const char *const lanai_registers[32] = {
+    "%r0", "%r1", "%pc", "%r3", "%sp", "%fp", "%r6", "%r7",
+    "%rv", "%r9", "%rr1", "%rr2", "%r12", "%r13", "%r14", "%rca",
+    "%r16", "%r17", "%r18", "%r19", "%r20", "%r21", "%r22", "%r23",
+    "%r24", "%r25", "%r26", "%r27", "%r28", "%r29", "%r30", "%r31",
+};
 
 const char *CDISASM_CALL cdisasm_lanai_register_name(uint32_t reg)
 {
-    static char names[32][6];
-    static int ready;
-    uint32_t i;
-    if (reg >= 32u) return NULL;
-    if (!ready) {
-        for (i = 0; i < 32u; ++i) snprintf(names[i], sizeof(names[i]), "%%%s", lanai_registers[i]);
-        ready = 1;
-    }
-    return names[reg];
+    return reg < 32u ? lanai_registers[reg] : NULL;
 }
 
 static size_t lanai_operand_text(const cdisasm_lanai_operand *op, char *text, size_t capacity)

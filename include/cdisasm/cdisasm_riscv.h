@@ -196,6 +196,8 @@ CDISASM_API const char *CDISASM_CALL cdisasm_riscv_name(uint32_t name_id);
 /* CSR name (privileged spec CSR listing); NULL when unassigned. xlen 32
  * includes the RV32-only *h registers. */
 CDISASM_API const char *CDISASM_CALL cdisasm_riscv_csr_name(uint32_t csr, uint32_t xlen);
+/* CSR number of a name (the reverse of cdisasm_riscv_csr_name); -1 when unknown. */
+CDISASM_API int CDISASM_CALL cdisasm_riscv_csr_from_name(const char *name, uint32_t xlen);
 CDISASM_API const char *CDISASM_CALL cdisasm_riscv_register_name(uint32_t type, uint32_t reg, uint32_t options);
 
 /* Formatting (USE_DISASM_FORMAT): "addi a0,a1,-1", "lw a0,8(sp)".
