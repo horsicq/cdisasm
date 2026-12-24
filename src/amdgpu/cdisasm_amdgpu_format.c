@@ -43,21 +43,6 @@ static size_t amdgpu_map_text(const cdisasm_amdgpu_instruction *in, uint32_t fie
     return (size_t)snprintf(out, cap, " %s%u", amdgpu_strings[m->first], (unsigned)v);
 }
 
-uint32_t CDISASM_CALL cdisasm_amdgpu_item_size(const uint16_t *t)
-{
-    if (!t) return 0;
-    switch (*t) {
-        case AMDGPU_T_TEXT: return 2;
-        case AMDGPU_T_OPND: return 4;
-        case AMDGPU_T_MOD: return 3;
-        case AMDGPU_T_ZERO: return 2;
-        case AMDGPU_T_ZBIT: return 3;
-        case AMDGPU_T_SPECIAL: return 3;
-        case AMDGPU_T_LITK: return 2;
-        default: return 0;
-    }
-}
-
 size_t CDISASM_CALL cdisasm_amdgpu_item_text(const cdisasm_amdgpu_instruction *in, const uint16_t *t, char *text, size_t capacity)
 {
     char tmp[200] = {0};
