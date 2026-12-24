@@ -34,7 +34,8 @@ static size_t amdgpu_tuple(uint32_t cpu, uint32_t code, uint32_t width, char *ou
     }
     if (nttmp && code >= ttmp0 && code < ttmp0 + nttmp) {
         uint32_t a = (code - ttmp0) & ~(align - 1u);
-        if (a + width - 1u >= nttmp) return 0;
+        if (width > 16u) width = 16u; /* LLVM: a 1024-bit operand on ttmp0 prints ttmp[0:15] */
+        if (a + width - 1u >= 16u) return 0; /* LLVM's tuples reach ttmp15 (gfx6-8 have 12 ttmps) */
         return (size_t)snprintf(out, cap, "ttmp[%u:%u]", (unsigned)a, (unsigned)(a + width - 1u));
     }
     return 0;
@@ -62,22 +63,31 @@ static uint32_t amdgpu_opnd_value(const cdisasm_amdgpu_instruction *in, uint32_t
     return amdgpu_field_get(in->dword, CDISASM_AMDGPU_MAX_DWORDS, field);
 }
 
+/* The class's vector registers are AGPRs in this instruction. */
+static int amdgpu_class_agpr(const cdisasm_amdgpu_instruction *in, const amdgpu_class *c)
+{
+    if (!c->accf) return 0;
+    if (c->accf == 0xFFFFu) return 1;
+    return (amdgpu_field_get(in->dword, CDISASM_AMDGPU_MAX_DWORDS, c->accf - 1u) >> c->accb) & 1u;
+}
+
 /* Base text of a class value (no annotation). */
 static size_t amdgpu_class_text(const cdisasm_amdgpu_instruction *in, const amdgpu_class *c, uint32_t v, char *out, size_t cap)
 {
     uint32_t cpu = in->cpu;
     uint32_t kind = c->kind;
+    char vp = amdgpu_class_agpr(in, c) ? 'a' : 'v';
     if (kind == AMDGPU_CK_SDWA) kind = AMDGPU_CK_SRC, v ^= 256u;
     switch (kind) {
         case AMDGPU_CK_SRC:
-            if (v >= 256) return amdgpu_vector_text('v', v - 256, c->width, out, cap);
+            if (v >= 256) return amdgpu_vector_text(vp, v - 256, c->width, out, cap);
             if ((v >= 128 && v <= 208) || (v >= 240 && v <= 248)) return amdgpu_print_inline(v, c->optype, 0, out, cap);
             if (v == 255) return amdgpu_print_literal(in->literal, c->optype, out, cap);
             return amdgpu_scalar_text(cpu, v, c->width, out, cap);
         case AMDGPU_CK_SREG:
             return amdgpu_scalar_text(cpu, v << c->shift, c->width, out, cap);
         case AMDGPU_CK_VREG:
-            return amdgpu_vector_text('v', v, c->width, out, cap);
+            return amdgpu_vector_text(vp, v, c->width, out, cap);
         case AMDGPU_CK_AREG:
             return amdgpu_vector_text('a', v, c->width, out, cap);
         case AMDGPU_CK_IMM:
@@ -85,7 +95,8 @@ static size_t amdgpu_class_text(const cdisasm_amdgpu_instruction *in, const amdg
             if (c->optype == AMDGPU_IMM_HEXDEC) return (size_t)snprintf(out, cap, v <= 64 ? "%u" : "0x%x", (unsigned)v);
             return (size_t)snprintf(out, cap, "%u", (unsigned)v);
         case AMDGPU_CK_LITK:
-            return (size_t)snprintf(out, cap, "0x%x", (unsigned)in->literal);
+            if (c->optype == AMDGPU_OT_NONE) return (size_t)snprintf(out, cap, "0x%x", (unsigned)in->literal);
+            return amdgpu_print_literal(in->literal, c->optype, out, cap);
         case AMDGPU_CK_SADDR:
             if (v == amdgpu_saddr_off[cpu]) return (size_t)snprintf(out, cap, "off");
             return amdgpu_scalar_text(cpu, v, c->width, out, cap);
@@ -100,11 +111,20 @@ static size_t amdgpu_annotated(const cdisasm_amdgpu_instruction *in, uint32_t cl
 {
     const amdgpu_class *c = amdgpu_class_at(class_id);
     size_t n;
+    if (cap) out[0] = 0;
     if (!c) return 0;
     n = amdgpu_class_text(in, c, v, out, cap);
     if (amdgpu_bitmap_has(c->annot, v)) {
         n = amdgpu_cat(out, cap, n, AMDGPU_ANNOT_PRE);
-        n = amdgpu_cat(out, cap, n, amdgpu_class_name(c->name));
+        {
+            /* LLVM names the AGPR register class when the operand's acc bit selects AGPRs */
+            const char *cn = amdgpu_class_name(c->name);
+            if (!strncmp(cn, "VReg_", 5) && amdgpu_class_agpr(in, c)) {
+                n = amdgpu_cat(out, cap, n, "AReg_");
+                cn += 5;
+            }
+            n = amdgpu_cat(out, cap, n, cn);
+        }
         n = amdgpu_cat(out, cap, n, AMDGPU_ANNOT_POST);
     }
     if (amdgpu_bitmap_has(c->immnote, v)) n = amdgpu_cat(out, cap, n, "/*Invalid immediate*/");
@@ -113,7 +133,7 @@ static size_t amdgpu_annotated(const cdisasm_amdgpu_instruction *in, uint32_t cl
 
 size_t amdgpu_operand_text(const cdisasm_amdgpu_instruction *in, uint32_t field, uint32_t class_id, uint32_t srcmod, char *out, size_t cap)
 {
-    char body[160];
+    char body[160] = {0};
     uint32_t v = field ? amdgpu_opnd_value(in, field - 1u) : 0;
     int neg = 0, abs_ = 0, sext = 0;
     size_t n = 0;
@@ -125,6 +145,12 @@ size_t amdgpu_operand_text(const cdisasm_amdgpu_instruction *in, uint32_t field,
     }
     amdgpu_annotated(in, class_id, v, body, sizeof(body));
     if (cap) out[0] = 0;
+    /* LLVM: neg of a constant prints as neg(...), of a register as a leading minus */
+    if (neg && !abs_ && !sext && (body[0] == '-' || (body[0] >= '0' && body[0] <= '9'))) {
+        n = amdgpu_cat(out, cap, n, "neg(");
+        n = amdgpu_cat(out, cap, n, body);
+        return amdgpu_cat(out, cap, n, ")");
+    }
     if (neg) n = amdgpu_cat(out, cap, n, "-");
     if (sext) n = amdgpu_cat(out, cap, n, "sext(");
     if (abs_) n = amdgpu_cat(out, cap, n, "|");
@@ -168,7 +194,7 @@ uint32_t amdgpu_operands(cdisasm_amdgpu_instruction *in, uint32_t ndw, const uin
                     op->field = (uint8_t)t[1];
                     op->count = c->width ? c->width : 1;
                     op->value = v;
-                    if (c->kind == AMDGPU_CK_SRC && v >= 256) op->type = CDISASM_AMDGPU_OP_VGPR, op->reg = (uint16_t)(v - 256);
+                    if (c->kind == AMDGPU_CK_SRC && v >= 256) op->type = amdgpu_class_agpr(in, c) ? CDISASM_AMDGPU_OP_AGPR : CDISASM_AMDGPU_OP_VGPR, op->reg = (uint16_t)(v - 256);
                     else if (c->kind == AMDGPU_CK_SRC && v == 255) op->type = CDISASM_AMDGPU_OP_LITERAL;
                     else if (c->kind == AMDGPU_CK_SRC && ((v >= 128 && v <= 208) || (v >= 240 && v <= 248))) op->type = CDISASM_AMDGPU_OP_INLINE, op->reg = (uint16_t)v;
                     else if (c->kind == AMDGPU_CK_SRC || c->kind == AMDGPU_CK_SREG || c->kind == AMDGPU_CK_SADDR) {
@@ -179,7 +205,7 @@ uint32_t amdgpu_operands(cdisasm_amdgpu_instruction *in, uint32_t ndw, const uin
                                        ? CDISASM_AMDGPU_OP_TTMP
                                        : CDISASM_AMDGPU_OP_SPECIAL;
                         if (op->type == CDISASM_AMDGPU_OP_TTMP) op->reg = (uint16_t)(r - amdgpu_ttmp_first[in->cpu]);
-                    } else if (c->kind == AMDGPU_CK_VREG) op->type = CDISASM_AMDGPU_OP_VGPR, op->reg = (uint16_t)v;
+                    } else if (c->kind == AMDGPU_CK_VREG) op->type = amdgpu_class_agpr(in, c) ? CDISASM_AMDGPU_OP_AGPR : CDISASM_AMDGPU_OP_VGPR, op->reg = (uint16_t)v;
                     else if (c->kind == AMDGPU_CK_AREG) op->type = CDISASM_AMDGPU_OP_AGPR, op->reg = (uint16_t)v;
                     else op->type = CDISASM_AMDGPU_OP_IMM;
                     if (t[3] && t[3] <= AMDGPU_SRCMOD_COUNT) {

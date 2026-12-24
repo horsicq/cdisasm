@@ -48,6 +48,8 @@ typedef struct amdgpu_class {
     uint16_t annot;   /* bitmap index + 1 of register values annotated as not in the class */
     uint16_t name;    /* index into amdgpu_class_names: the class name of the annotation */
     uint16_t immnote; /* bitmap index + 1 of values annotated "Invalid immediate" */
+    uint16_t accf;    /* vector registers are AGPRs: field + 1 whose bit accb selects them, 0xFFFF always, 0 never */
+    uint8_t accb;
 } amdgpu_class;
 
 /* Inline-constant and literal text for a type: returns chars written (to out, NUL-terminated). */
@@ -128,13 +130,19 @@ extern const char *const amdgpu_hwreg_names[][64];
 extern const char *const amdgpu_msg_names[][16];
 extern const char *const amdgpu_msg_ops[][16][8];
 extern const uint8_t amdgpu_msg_rule[][1024];
-extern const uint64_t amdgpu_mimg_widths[];
+extern const uint64_t amdgpu_mimg_widths[][2];
 extern const uint8_t amdgpu_ttmp_first[];
 extern const uint8_t amdgpu_ttmp_count[];
 extern const uint8_t amdgpu_null_code[];
 extern const uint8_t amdgpu_saddr_off[];
 extern const uint32_t AMDGPU_FORM_COUNT_V, AMDGPU_NAME_COUNT_V, AMDGPU_TEMPLATE_COUNT_V, AMDGPU_CLASS_COUNT_V, AMDGPU_CLASS_NAME_COUNT_V,
-    AMDGPU_ENCINFO_COUNT_V, AMDGPU_SRCMOD_COUNT_V, AMDGPU_MAP_COUNT_V;
+    AMDGPU_ENCINFO_COUNT_V, AMDGPU_SRCMOD_COUNT_V, AMDGPU_MAP_COUNT_V, AMDGPU_FIELD_COUNT_V;
+#define AMDGPU_FIELD_COUNT AMDGPU_FIELD_COUNT_V
+/* special-printer field roles (generator ROLES order) */
+enum { AMDGPU_R_OFFEN, AMDGPU_R_IDXEN, AMDGPU_R_TFE, AMDGPU_R_LDS, AMDGPU_R_GLC, AMDGPU_R_NV, AMDGPU_R_DMASK, AMDGPU_R_D16, AMDGPU_R_SADDR, AMDGPU_R_SOE,
+       AMDGPU_R_IMM, AMDGPU_R_SOFFSET, AMDGPU_R_OFFSET, AMDGPU_R_COMPR, AMDGPU_R_SVE, AMDGPU_R_EN, AMDGPU_R_LWE, AMDGPU_R_R128, AMDGPU_R_A16, AMDGPU_R_NSA,
+       AMDGPU_R_VADDR, AMDGPU_R_VDATA, AMDGPU_R_DIM, AMDGPU_R_COUNT };
+extern const uint16_t amdgpu_roles[][CDISASM_AMDGPU_ENC_COUNT][AMDGPU_R_COUNT];
 #define AMDGPU_FORM_COUNT AMDGPU_FORM_COUNT_V
 #define AMDGPU_NAME_COUNT AMDGPU_NAME_COUNT_V
 #define AMDGPU_TEMPLATE_COUNT AMDGPU_TEMPLATE_COUNT_V

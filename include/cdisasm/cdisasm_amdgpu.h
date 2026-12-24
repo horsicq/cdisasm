@@ -175,6 +175,45 @@ CDISASM_API const uint16_t *CDISASM_CALL cdisasm_amdgpu_template(uint32_t templa
 /* A sample encoding of the form (its probe baseline): dwords, returns the dword count. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_form_sample(uint32_t form_id, uint32_t *dwords, uint32_t capacity);
 
+/* Template items (uint16 words): an item id, then its arguments; field ids are
+ * 1-based (0 = none). */
+#define CDISASM_AMDGPU_T_END 0u     /* end */
+#define CDISASM_AMDGPU_T_TEXT 1u    /* string id: literal text */
+#define CDISASM_AMDGPU_T_OPND 2u    /* field, class, source-modifier set: an operand */
+#define CDISASM_AMDGPU_T_MOD 3u     /* field, map: a modifier (table or prefixed number) */
+#define CDISASM_AMDGPU_T_ZERO 4u    /* field: must be zero */
+#define CDISASM_AMDGPU_T_SPECIAL 5u /* printer, field: an encoding-specific operand */
+#define CDISASM_AMDGPU_T_LITK 6u    /* class: the literal constant as an operand */
+#define CDISASM_AMDGPU_T_ZBIT 7u    /* field, bit: the bit must be zero */
+/* Number of uint16 words of the item (0 for T_END). */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_item_size(const uint16_t *item);
+/* Text the item prints for the instruction (instruction->dword[], literal, cpu, form). */
+CDISASM_API size_t CDISASM_CALL cdisasm_amdgpu_item_text(const cdisasm_amdgpu_instruction *instruction, const uint16_t *item, char *text, size_t capacity);
+/* Fields: width in bits (0 for an unknown id), and setting a value into dwords. */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_field_width(uint32_t field);
+CDISASM_API void CDISASM_CALL cdisasm_amdgpu_field_set(uint32_t *dwords, uint32_t dword_count, uint32_t field, uint32_t value);
+CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_field_get(const uint32_t *dwords, uint32_t dword_count, uint32_t field);
+/* The field (1-based, 0 = none) an encoding of a CPU (ordinal) uses for a role: "offset", "soffset",
+ * "imm", "soe", "glc", "lds", "tfe", "dmask", "dim", "a16", ... (the fields the special printers read). */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_role_field(uint32_t cpu, uint32_t encoding, const char *role);
+/* Source-modifier set of a T_OPND item: neg/abs/sext as (field, bit); field 0 = absent. */
+typedef struct cdisasm_amdgpu_srcmod_info {
+    uint16_t neg_field, abs_field, sext_field;
+    uint8_t neg_bit, abs_bit, sext_bit;
+} cdisasm_amdgpu_srcmod_info;
+CDISASM_API int CDISASM_CALL cdisasm_amdgpu_srcmod(uint32_t srcmod, cdisasm_amdgpu_srcmod_info *info);
+/* Operand class: 1 when it accepts a trailing 32-bit literal (a source field). */
+CDISASM_API int CDISASM_CALL cdisasm_amdgpu_class_takes_literal(uint32_t class_id);
+/* AGPR selection of an operand class: 0 never (VGPRs), 1 when bit *bit of field *field
+ * (1-based) is set, 2 always (the class's vector registers are AGPRs). */
+CDISASM_API int CDISASM_CALL cdisasm_amdgpu_class_acc(uint32_t class_id, uint32_t *field, uint32_t *bit);
+/* CDNA (gfx90a, gfx942) memory encodings: bit position + 1 of the acc bit that makes the data
+ * registers of the special printers AGPRs (55 + 1 MUBUF/MTBUF/FLAT/GLOBAL/SCRATCH, 16 + 1 MIMG);
+ * 0 for other CPUs and encodings. */
+CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_memory_acc_bit(uint32_t cpu, uint32_t encoding);
+/* Modifier map: 1 table (value -> text), 2 prefixed number; *prefix and *bits for numbers. */
+CDISASM_API int CDISASM_CALL cdisasm_amdgpu_map_info(uint32_t map_id, const char **prefix, uint32_t *bits, int *is_signed, int *is_hex, int *omit_zero);
+
 /* Formatting (USE_DISASM_FORMAT), as llvm-objdump prints it:
  * "v_add_f32_e32 v1, v2, v3", "s_load_dwordx2 s[0:1], s[4:5], 0x0",
  * "s_waitcnt vmcnt(0) lgkmcnt(0)". Branch operands are the word offset

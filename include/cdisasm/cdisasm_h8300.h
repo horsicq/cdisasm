@@ -86,8 +86,8 @@ typedef struct cdisasm_h8300_opspec {
     int8_t scale;
     uint8_t segments;
     uint8_t pc_add;
-    uint8_t start[4];
-    uint8_t width[4];
+    uint8_t start[6];
+    uint8_t width[6];
     int32_t add;
     uint16_t table;  /* first entry in the table array */
     uint16_t table_size;

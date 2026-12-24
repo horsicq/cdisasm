@@ -32,12 +32,43 @@ static size_t amdgpu_map_text(const cdisasm_amdgpu_instruction *in, uint32_t fie
     return (size_t)snprintf(out, cap, " %s%u", amdgpu_strings[m->first], (unsigned)v);
 }
 
+uint32_t CDISASM_CALL cdisasm_amdgpu_item_size(const uint16_t *t)
+{
+    if (!t) return 0;
+    switch (*t) {
+        case AMDGPU_T_TEXT: return 2;
+        case AMDGPU_T_OPND: return 4;
+        case AMDGPU_T_MOD: return 3;
+        case AMDGPU_T_ZERO: return 2;
+        case AMDGPU_T_ZBIT: return 3;
+        case AMDGPU_T_SPECIAL: return 3;
+        case AMDGPU_T_LITK: return 2;
+        default: return 0;
+    }
+}
+
+size_t CDISASM_CALL cdisasm_amdgpu_item_text(const cdisasm_amdgpu_instruction *in, const uint16_t *t, char *text, size_t capacity)
+{
+    char tmp[200] = {0};
+    size_t n = 0;
+    tmp[0] = 0;
+    if (in && t) switch (*t) {
+            case AMDGPU_T_TEXT: n = (size_t)snprintf(tmp, sizeof(tmp), "%s", amdgpu_strings[t[1]]); break;
+            case AMDGPU_T_OPND: n = amdgpu_operand_text(in, t[1], t[2], t[3], tmp, sizeof(tmp)); break;
+            case AMDGPU_T_MOD: n = amdgpu_map_text(in, t[1], t[2], tmp, sizeof(tmp)); break;
+            case AMDGPU_T_SPECIAL: n = amdgpu_special_text(in, t[1], t[2], tmp, sizeof(tmp)); break;
+            case AMDGPU_T_LITK: n = amdgpu_operand_text(in, 0, t[1], 0, tmp, sizeof(tmp)); break;
+            default: break;
+        }
+    if (text && capacity) snprintf(text, capacity, "%s", tmp);
+    return n;
+}
+
 size_t CDISASM_CALL cdisasm_amdgpu_format(const cdisasm_amdgpu_instruction *in, uint32_t options, char *text, size_t capacity)
 {
     char buf[512], tmp[200];
     size_t at;
     const uint16_t *t;
-    (void)options;
     if (!in || !in->length || in->form_id >= AMDGPU_FORM_COUNT) {
         if (text && capacity) text[0] = 0;
         return 0;
@@ -49,7 +80,11 @@ size_t CDISASM_CALL cdisasm_amdgpu_format(const cdisasm_amdgpu_instruction *in, 
         switch (*t) {
             case AMDGPU_T_TEXT: at = amdgpu_append(buf, sizeof(buf), at, amdgpu_strings[t[1]]); t += 2; break;
             case AMDGPU_T_OPND:
-                amdgpu_operand_text(in, t[1], t[2], t[3], tmp, sizeof(tmp));
+                if ((options & CDISASM_AMDGPU_FORMAT_TARGET) && (in->flags & CDISASM_AMDGPU_FLAG_BRANCH) && !(in->flags & CDISASM_AMDGPU_FLAG_INDIRECT) &&
+                    amdgpu_class_at(t[2]) && amdgpu_class_at(t[2])->kind == AMDGPU_CK_IMM)
+                    snprintf(tmp, sizeof(tmp), "0x%llx", (unsigned long long)in->branch_target);
+                else
+                    amdgpu_operand_text(in, t[1], t[2], t[3], tmp, sizeof(tmp));
                 at = amdgpu_append(buf, sizeof(buf), at, tmp);
                 t += 4;
                 break;
@@ -83,7 +118,7 @@ size_t CDISASM_CALL cdisasm_amdgpu_format_operand(const cdisasm_amdgpu_instructi
 {
     const uint16_t *t;
     uint32_t k = 0;
-    char tmp[200];
+    char tmp[200] = {0};
     (void)options;
     if (text && capacity) text[0] = 0;
     if (!in || !in->length || index >= in->operand_count) return 0;
