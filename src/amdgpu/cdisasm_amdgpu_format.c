@@ -43,6 +43,14 @@ static size_t amdgpu_map_text(const cdisasm_amdgpu_instruction *in, uint32_t fie
     return (size_t)snprintf(out, cap, " %s%u", amdgpu_strings[m->first], (unsigned)v);
 }
 
+/* FORMAT_TARGET: a direct branch's offset operand prints as the absolute target */
+static int amdgpu_target_operand(const cdisasm_amdgpu_instruction *in, uint32_t options, uint32_t class_id)
+{
+    const amdgpu_class *c = amdgpu_class_at(class_id);
+    return (options & CDISASM_AMDGPU_FORMAT_TARGET) && (in->flags & CDISASM_AMDGPU_FLAG_BRANCH) && !(in->flags & CDISASM_AMDGPU_FLAG_INDIRECT) && c &&
+           c->kind == AMDGPU_CK_IMM;
+}
+
 size_t CDISASM_CALL cdisasm_amdgpu_item_text(const cdisasm_amdgpu_instruction *in, const uint16_t *t, char *text, size_t capacity)
 {
     char tmp[200] = {0};
@@ -76,8 +84,7 @@ size_t CDISASM_CALL cdisasm_amdgpu_format(const cdisasm_amdgpu_instruction *in, 
         switch (*t) {
             case AMDGPU_T_TEXT: at = amdgpu_append(buf, sizeof(buf), at, amdgpu_strings[t[1]]); t += 2; break;
             case AMDGPU_T_OPND:
-                if ((options & CDISASM_AMDGPU_FORMAT_TARGET) && (in->flags & CDISASM_AMDGPU_FLAG_BRANCH) && !(in->flags & CDISASM_AMDGPU_FLAG_INDIRECT) &&
-                    amdgpu_class_at(t[2]) && amdgpu_class_at(t[2])->kind == AMDGPU_CK_IMM)
+                if (amdgpu_target_operand(in, options, t[2]))
                     snprintf(tmp, sizeof(tmp), "0x%llx", (unsigned long long)in->branch_target);
                 else
                     amdgpu_operand_text(in, t[1], t[2], t[3], tmp, sizeof(tmp));
@@ -115,7 +122,6 @@ size_t CDISASM_CALL cdisasm_amdgpu_format_operand(const cdisasm_amdgpu_instructi
     const uint16_t *t;
     uint32_t k = 0;
     char tmp[200] = {0};
-    (void)options;
     if (text && capacity) text[0] = 0;
     if (!in || !in->length || index >= in->operand_count) return 0;
     t = amdgpu_templates[amdgpu_forms[in->form_id].template_id];
@@ -124,7 +130,12 @@ size_t CDISASM_CALL cdisasm_amdgpu_format_operand(const cdisasm_amdgpu_instructi
         int is_op = 0;
         switch (*t) {
             case AMDGPU_T_TEXT: t += 2; continue;
-            case AMDGPU_T_OPND: n = amdgpu_operand_text(in, t[1], t[2], t[3], tmp, sizeof(tmp)); is_op = 1; t += 4; break;
+            case AMDGPU_T_OPND:
+                if (amdgpu_target_operand(in, options, t[2])) n = (size_t)snprintf(tmp, sizeof(tmp), "0x%llx", (unsigned long long)in->branch_target);
+                else n = amdgpu_operand_text(in, t[1], t[2], t[3], tmp, sizeof(tmp));
+                is_op = 1;
+                t += 4;
+                break;
             case AMDGPU_T_MOD: t += 3; continue;
             case AMDGPU_T_ZERO: t += 2; continue;
             case AMDGPU_T_ZBIT: t += 3; continue;
@@ -138,8 +149,11 @@ size_t CDISASM_CALL cdisasm_amdgpu_format_operand(const cdisasm_amdgpu_instructi
         }
         if (!is_op) continue;
         if (k++ == index) {
-            const char *s = tmp;
+            char *s = tmp;
+            n = strlen(tmp);
             while (*s == ' ') ++s, --n;
+            /* the data-register printers end in the ", " separator: the operand is the text before it */
+            while (n && (s[n - 1] == ' ' || s[n - 1] == ',')) s[--n] = 0;
             if (text && capacity) snprintf(text, capacity, "%s", s);
             return n;
         }

@@ -436,6 +436,15 @@ void amdgpu_set_flags(cdisasm_amdgpu_instruction *in)
     if ((f & CDISASM_AMDGPU_FLAG_BRANCH) && !(f & CDISASM_AMDGPU_FLAG_INDIRECT) &&
         (in->encoding == CDISASM_AMDGPU_ENC_SOPP || in->encoding == CDISASM_AMDGPU_ENC_SOPK)) {
         int16_t simm = (int16_t)(in->dword[0] & 0xFFFFu);
+        uint32_t i;
         in->branch_target = in->address + 4u + (uint64_t)((int64_t)simm * 4);
+        /* the simm16 operand (the last immediate) is the branch label */
+        for (i = in->operand_count; i-- > 0;)
+            if (in->operand[i].type == CDISASM_AMDGPU_OP_IMM) {
+                in->operand[i].type = CDISASM_AMDGPU_OP_LABEL;
+                in->operand[i].value = (int64_t)simm * 4;
+                in->operand[i].target = in->branch_target;
+                break;
+            }
     }
 }
