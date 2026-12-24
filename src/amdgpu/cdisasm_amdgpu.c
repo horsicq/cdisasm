@@ -7,7 +7,6 @@
 
 #include <string.h>
 
-#include "generated/amdgpu_forms.inc"
 
 static const char *const amdgpu_cpu_names[CDISASM_AMDGPU_CPU_COUNT] = {"gfx6", "gfx7", "gfx8", "gfx9", "gfx90a", "gfx942", "gfx10.1", "gfx10.3", "gfx11", "gfx12"};
 static const char *const amdgpu_llvm_names[CDISASM_AMDGPU_CPU_COUNT] = {"gfx600", "gfx700", "gfx803", "gfx900", "gfx90a", "gfx942", "gfx1010", "gfx1030", "gfx1100", "gfx1200"};
@@ -100,7 +99,7 @@ const char *CDISASM_CALL cdisasm_amdgpu_encoding_name(uint32_t encoding)
     return encoding < CDISASM_AMDGPU_ENC_COUNT ? amdgpu_enc_names[encoding] : NULL;
 }
 
-const char *CDISASM_CALL cdisasm_amdgpu_template(uint32_t template_id)
+const uint16_t *CDISASM_CALL cdisasm_amdgpu_template(uint32_t template_id)
 {
     return template_id < AMDGPU_TEMPLATE_COUNT ? amdgpu_templates[template_id] : NULL;
 }
@@ -119,11 +118,12 @@ uint32_t CDISASM_CALL cdisasm_amdgpu_form_sample(uint32_t form_id, uint32_t *dwo
 uint32_t amdgpu_field_get(const uint32_t *dw, uint32_t ndw, uint32_t field)
 {
     const amdgpu_field *f = &amdgpu_field_table[field];
-    uint32_t v = 0, i;
-    for (i = 0; i < f->width; ++i) {
-        uint32_t b = f->pos + i;
-        if (b / 32 < ndw && ((dw[b / 32] >> (b % 32)) & 1u)) v |= 1u << i;
-    }
+    uint32_t v = 0, at = 0, s, i;
+    for (s = 0; s < 3 && f->width[s]; ++s)
+        for (i = 0; i < f->width[s]; ++i, ++at) {
+            uint32_t b = f->pos[s] + i;
+            if (b / 32 < ndw && ((dw[b / 32] >> (b % 32)) & 1u)) v |= 1u << at;
+        }
     return v;
 }
 
@@ -147,7 +147,7 @@ const char *amdgpu_reg_name(uint32_t cpu, uint32_t code, uint32_t width)
 {
     if (cpu >= CDISASM_AMDGPU_CPU_COUNT) return NULL;
     if (width == 1 && code < 256) return amdgpu_reg32[cpu][code];
-    if (width == 2 && code < 128) return amdgpu_reg64[cpu][code];
+    if (width == 2 && code < 256) return amdgpu_reg64[cpu][code];
     return NULL;
 }
 
@@ -228,18 +228,22 @@ uint32_t CDISASM_CALL cdisasm_amdgpu_decode(cdisasm_amdgpu_cpu_id cpu_id, uint32
         variant = amdgpu_vop_variant(cpu, amdgpu_field_get(&d0, 1, e->src0_field - 1u));
         if (variant) {
             ev = amdgpu_encinfo_at(cpu, e->encoding, variant);
-            if (!ev) return 0;
+            if (!ev) variant = 0, ev = e;
         }
     }
     ndw = ev->dwords;
-    if (code_size < 4u * ndw) return 0;
-    for (i = 0; i < ndw; ++i) in->dword[i] = amdgpu_rd32(code + 4 * i);
-    opcode = ev->opcode_field ? amdgpu_field_get(in->dword, ndw, ev->opcode_field - 1u) : 0;
+    opcode = ev->opcode_field ? amdgpu_field_get(&d0, 1, ev->opcode_field - 1u) : 0;
     id = amdgpu_find_form(cpu, e->encoding, variant, opcode);
-    if (id < 0) {
+    if (id < 0 && variant) {
+        /* no SDWA/DPP form of this opcode: LLVM decodes the 32-bit form */
+        variant = 0, ev = e, ndw = e->dwords;
+        id = amdgpu_find_form(cpu, e->encoding, 0, opcode);
+    }
+    if (id < 0 || code_size < 4u * ndw) {
         memset(in, 0, sizeof(*in));
         return 0;
     }
+    for (i = 0; i < ndw; ++i) in->dword[i] = amdgpu_rd32(code + 4 * i);
     form = &amdgpu_forms[id];
     in->address = address;
     in->form_id = (uint16_t)id;

@@ -170,8 +170,8 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_cpu_forms(cdisasm_amdgpu_cpu_id
 CDISASM_API const char *CDISASM_CALL cdisasm_amdgpu_name(uint32_t name_id);
 CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_name_count(void);
 CDISASM_API const char *CDISASM_CALL cdisasm_amdgpu_encoding_name(uint32_t encoding);
-/* The operand template of a form (generator syntax; see tools/data/amdgpu/README.md). */
-CDISASM_API const char *CDISASM_CALL cdisasm_amdgpu_template(uint32_t template_id);
+/* The operand template of a form: uint16 items ending in 0 (see tools/data/amdgpu/README.md). */
+CDISASM_API const uint16_t *CDISASM_CALL cdisasm_amdgpu_template(uint32_t template_id);
 /* A sample encoding of the form (its probe baseline): dwords, returns the dword count. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_amdgpu_form_sample(uint32_t form_id, uint32_t *dwords, uint32_t capacity);
 

@@ -232,3 +232,19 @@ truncated:
     memset(in, 0, sizeof(*in));
     return 0;
 }
+
+/* Register names (used by xxasm too, so built without USE_DISASM_FORMAT). */
+static const char *const ns32k_procregs[16] = {"us", "dcr", "bpc", "dsr", "car", "undefined", "undefined", "undefined",
+                                               "fp", "sp", "sb", "usp", "cfg", "psr", "intbase", "mod"};
+static const char *const ns32k_mmuregs[16] = {"undefined", "undefined", "undefined", "undefined", "undefined", "undefined", "undefined", "undefined",
+                                              "undefined", "mcr", "msr", "tear", "ptb0", "ptb1", "ivar0", "ivar1"};
+
+const char *CDISASM_CALL cdisasm_ns32k_procreg_name(uint32_t reg)
+{
+    return reg < 16 ? ns32k_procregs[reg] : NULL;
+}
+
+const char *CDISASM_CALL cdisasm_ns32k_mmureg_name(uint32_t reg)
+{
+    return reg < 16 ? ns32k_mmuregs[reg] : NULL;
+}

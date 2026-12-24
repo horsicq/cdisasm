@@ -5,21 +5,6 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char *const ns32k_procregs[16] = {"us", "dcr", "bpc", "dsr", "car", "undefined", "undefined", "undefined",
-                                               "fp", "sp", "sb", "usp", "cfg", "psr", "intbase", "mod"};
-static const char *const ns32k_mmuregs[16] = {"undefined", "undefined", "undefined", "undefined", "undefined", "undefined", "undefined", "undefined",
-                                              "undefined", "mcr", "msr", "tear", "ptb0", "ptb1", "ivar0", "ivar1"};
-
-const char *CDISASM_CALL cdisasm_ns32k_procreg_name(uint32_t reg)
-{
-    return reg < 16 ? ns32k_procregs[reg] : NULL;
-}
-
-const char *CDISASM_CALL cdisasm_ns32k_mmureg_name(uint32_t reg)
-{
-    return reg < 16 ? ns32k_mmuregs[reg] : NULL;
-}
-
 size_t CDISASM_CALL cdisasm_ns32k_format_invalid(uint8_t first_byte, char *text, size_t capacity)
 {
     int n = snprintf(text, text ? capacity : 0, "0%o", (unsigned)first_byte);
@@ -139,8 +124,8 @@ static void ns32k_operand(ns32k_out *o, const cdisasm_ns32k_operand *op)
         case CDISASM_NS32K_OP_GEN: ns32k_gen(o, op); break;
         case CDISASM_NS32K_OP_QUICK:
         case CDISASM_NS32K_OP_DISP: ns32k_put(o, "%d", (int)op->disp1); break;
-        case CDISASM_NS32K_OP_PROCREG: ns32k_put(o, "%s", ns32k_procregs[op->value & 15u]); break;
-        case CDISASM_NS32K_OP_MMUREG: ns32k_put(o, "%s", ns32k_mmuregs[op->value & 15u]); break;
+        case CDISASM_NS32K_OP_PROCREG: ns32k_put(o, "%s", cdisasm_ns32k_procreg_name((uint32_t)op->value & 15u)); break;
+        case CDISASM_NS32K_OP_MMUREG: ns32k_put(o, "%s", cdisasm_ns32k_mmureg_name((uint32_t)op->value & 15u)); break;
         case CDISASM_NS32K_OP_REG: ns32k_put(o, "r%u", (unsigned)op->reg); break;
         case CDISASM_NS32K_OP_STROPT: {
             uint32_t v = (uint32_t)op->value, first = 1;

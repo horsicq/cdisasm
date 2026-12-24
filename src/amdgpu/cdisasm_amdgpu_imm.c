@@ -24,6 +24,7 @@ size_t amdgpu_print_inline(uint32_t code, uint32_t optype, int gen, char *out, s
     if (code >= 193 && code <= 208) return amdgpu_put(out, cap, "%lld", 192 - (long long)code);
     if (code >= 240 && code <= 248) {
         if (code == 248 && optype == AMDGPU_OT_F64) return (size_t)snprintf(out, cap, "0.15915494309189532");
+        if (optype == AMDGPU_OT_B16) return (size_t)snprintf(out, cap, "0x%x", (unsigned)amdgpu_f16_bits[code - 240]);
         return (size_t)snprintf(out, cap, "%s", amdgpu_float_text[code - 240]);
     }
     if (cap) out[0] = 0;

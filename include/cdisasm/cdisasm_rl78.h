@@ -129,6 +129,7 @@ typedef struct cdisasm_rl78_form {
     uint8_t operand_count;
     uint8_t cpus;   /* CDISASM_RL78_CPUBIT_* objdump decodes it for */
     uint8_t strict; /* CDISASM_RL78_CPUBIT_* whose assembler (rl78-elf-as -mg10 / -mg13 / -mg14) accepts it */
+    uint8_t gas_alt; /* 1: rl78-elf-as assembles this form's text as another form of the same length */
     uint8_t flags;  /* CDISASM_RL78_FLAG_* */
     cdisasm_rl78_form_operand operand[CDISASM_RL78_MAX_OPERANDS];
 } cdisasm_rl78_form;
