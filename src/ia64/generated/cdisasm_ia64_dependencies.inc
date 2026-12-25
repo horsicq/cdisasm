@@ -6,7 +6,7 @@
  * Literal class text is preserved; cited instruction-page refinements
  * in dependency_selectors.json determine effective expression programs.
  * Complete class compilation does not imply complete resource-rule evaluation.
- * forms/aliases/selectors SHA256: ee1b6f46e4c0ca924521d8342e87dfdf06df43c7d8bfa275f30230d0aac005af/15967518ef68a27e8adde843eb4d8502c2b836100ae6f1aa7b9e93a1d830453d/e5a95d5821ef38a6ef5388a50740ad4d4d21054eb9d28e519dade819df9c19c4
+ * forms/aliases/selectors SHA256: ee1b6f46e4c0ca924521d8342e87dfdf06df43c7d8bfa275f30230d0aac005af/15967518ef68a27e8adde843eb4d8502c2b836100ae6f1aa7b9e93a1d830453d/70c71b1f5e253c49f15a1192e3f35723085f5f3dfdd4bbe0eb3e8ead28fa3e33
  * Do not edit: modify tools/data/ia64/dependenc*.json and regenerate.
  */
 #ifndef CDISASM_IA64_GENERATED_DEPENDENCIES_INC
@@ -2242,7 +2242,7 @@ static const ia64_dependency_expression ia64_dependency_expressions[] = {
 /* SDM3 Rev2.3 Tables5-2/5-3 pp3:382,387 and Rule14 p3:388; SDM-U 248699-014 pp274,279-280; SDM2 Rev2.3 section6.2/Table6-1 pp2:135-136, Tables6-4/6-5 pp2:142-143. */
 /* Only positively identified common hidden components establish a dependency. Missing membership is unresolved, not proof of disjointness. Preserve INCOMPLETE. Component indices are private; public RSE reports aggregate index zero per pair/kind. */
 #define IA64_DEPENDENCY_RSE_COMPONENT_COUNT 7u
-#define IA64_DEPENDENCY_RSE_MEMBERSHIP_COUNT 6u
+#define IA64_DEPENDENCY_RSE_MEMBERSHIP_COUNT 7u
 /* Private component bits: 0=RNATBitIndex, 1=ndirty, 2=BspLoad, 3=BOF, 4=CFLE, 5=StoreReg, 6=LoadReg */
 typedef struct ia64_dependency_rse_membership { uint16_t expression; uint32_t reads, writes; } ia64_dependency_rse_membership;
 static const ia64_dependency_rse_membership ia64_dependency_rse_memberships[] = {
@@ -2258,6 +2258,8 @@ static const ia64_dependency_rse_membership ia64_dependency_rse_memberships[] = 
     {7u, UINT32_C(0xe), UINT32_C(0x1a)},
     /* rfi: SDM3 rfi pp3:237-238 invokes rse_restore_frame and, for an Itanium return path, rse_enable_current_frame_load. Table3-1 pp3:286-287 / SDM-U pp176-177 establishes the BOF and BspLoad reads and BOF/CFLE writes; SDM2 Rev2.3 sections6.6/6.9 pp2:144-146 corroborate them. Dynamic return-path conditions count as accesses under SDM3 section5.1 p3:371; rfi is unpredicatable. No complete rfi hidden-state set is asserted. */
     {84u, UINT32_C(0xc), UINT32_C(0x18)},
+    /* alloc: SDM3 alloc pp3:16-17: the operation calls rse_new_frame(CFM.sof, tmp_sof) and the text states that mandatory RSE stores write dirty registers to the backing store when the frame cannot be allocated. Table3-1 p3:287 / SDM-U p177: rse_new_frame issues mandatory RSE stores when the frame grows; rse_store stores register RSE.StoreReg, increments RSE.StoreReg and AR[BSPSTORE] and moves a register from the dirty to the clean partition. SDM2 section6.3 p2:136 defines RSE.ndirty as that partition's size; section6.5.2 pp2:139-140 fixes RSE.RNATBitIndex to BSPSTORE{8:3}. The stores depend on dynamic partition sizes and count as accesses under SDM3 section5.1 p3:371. An encoded frame size of zero can never grow and is excluded by the evaluator. No ndirty, BOF or BspLoad read is inferred. */
+    {79u, UINT32_C(0x20), UINT32_C(0x23)},
 };
 
 #endif

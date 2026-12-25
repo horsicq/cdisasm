@@ -252,8 +252,10 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
  * Compiling the complete class inventory does not implement every resource or
  * numbered rule. PSR/CR group-boundary rows now use these tables, including
  * PSR immediate masks, low/high FR selection, banked GR accesses, independent
- * IIB/LRR instances and implicit IRR writes. DATA/INSTR/SC rows are not
- * stop requirements and remain unevaluated; GPTA is unresolved. DBR/IBR/PKR/
+ * IIB/LRR instances and implicit IRR writes. DATA/INSTR rows are evaluated as
+ * serialization requirements (see below), never as stop requirements; of the
+ * SC rows only InService WAW and CR[TPR] Rule17 are resolved; GPTA is
+ * unresolved. DBR/IBR/PKR/
  * PMC/PMD/RR group rows use Rules3/6: r0 selects entry zero, identical unchanged
  * index GRs prove overlap, and other index equality remains possible. GR writes
  * and frame/bank remapping invalidate identity proofs. Translation group rows
@@ -268,8 +270,29 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
  * mov-to-BSPSTORE/loadrs/flushrs/calls/returns/cover/rfi (SDM2 section6.5-6.9
  * pp2:142-146). These are positive effects only. Component witnesses are merged
  * into one RSE report per pair/kind. Missing membership is unresolved, not
- * proof of disjointness. Other RSE/indirect effects and full serialization
- * remain incomplete.
+ * proof of disjointness. Other RSE/indirect effects remain incomplete.
+ * A predicated short br.cond/br.call/br.ret is taken exactly when its
+ * qualifier is one, and a taken short branch ends its group: its predicated
+ * writes never pair with later members of the same group, whatever branch
+ * outcome is supplied (SDM1 section3.4 p1:40; SDM3 section5.3.1 p3:374).
+ * brl and the loop branches keep their accesses.
+ * Serialization (SDM2 section3.2 pp2:17-19; SDM3 Table5-1 pp3:373-374): every
+ * DATA and INSTR row of Tables5-2/5-3 is tracked along the supplied path,
+ * across stops and taken branches. A writer stays in flight until an executed
+ * srlz.d (data only), srlz.i or rfi in a later group; a reader after srlz.d
+ * may share its group, a reader after srlz.i/rfi must be in a later group.
+ * A predicated srlz counts only when its qualifier is known one or is the
+ * unchanged qualifier of the writer or reader. Unmet requirements are
+ * reported with semantics DATA, INSTR or SPECIAL and are included in the
+ * definite/possible totals. SPECIAL reports are the two resolved special
+ * cases, both needing data serialization: IVR read -> IVR read/EOI write and
+ * EOI write -> IVR read (SDM2 sections5.8.3.2/5.8.3.4 pp2:123-124), and a TPR
+ * write before ssm sets PSR.i/pp/up (definite) or before mov psr.l (possible)
+ * (Rule17; SDM2 section5.8.3.3). PKR Rule4 reads at a possibly different
+ * index and RR Rule6 region matches are possible, not definite. CPUID, CR[EOI],
+ * CR[IVR], CR[LID] and PMC#->PMD special cases, interruptions as serializing
+ * events and memory-ordering rules are not evaluated. At most 256 in-flight
+ * writers are remembered; the oldest is forgotten first.
  * EVERY nonempty report carries INCOMPLETE and counts
  * each analyzed instruction in unsupported. No report certifies DV freedom.
  * Resource IDs identify rows of the independently transcribed SDM3 Chapter5
@@ -278,6 +301,10 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
 #define CDISASM_IA64_DEP_RAW 1u
 #define CDISASM_IA64_DEP_WAW 2u
 #define CDISASM_IA64_DEP_WAR 3u
+/* Advice kind, reported only with OPTION_SERIALIZER_ADVICE: second is a
+ * srlz.d/srlz.i in the same group as the in-flight writer first, which it
+ * therefore cannot serialize. Not a violation and not counted in the report. */
+#define CDISASM_IA64_DEP_SERIALIZER 4u
 #define CDISASM_IA64_DEP_DEFINITE 1u
 #define CDISASM_IA64_DEP_POSSIBLE 2u
 #define CDISASM_IA64_DEP_NONE 0u
@@ -288,6 +315,12 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
 #define CDISASM_IA64_DEP_INSTR 5u
 #define CDISASM_IA64_DEP_SPECIFIC 6u
 #define CDISASM_IA64_DEP_SPECIAL 7u
+/* What resolves a report: a group boundary (an actual stop for STOP
+ * semantics) before the second instruction, or an added serializing
+ * instruction, which no stop can replace. */
+#define CDISASM_IA64_DEP_REMEDY_GROUP 1u
+#define CDISASM_IA64_DEP_REMEDY_SERIALIZE 2u
+#define CDISASM_IA64_DEP_OPTION_SERIALIZER_ADVICE 1u
 #define CDISASM_IA64_DEP_BAD_ARGUMENT 1u
 #define CDISASM_IA64_DEP_BAD_INSTRUCTION 2u
 #define CDISASM_IA64_DEP_NO_MEMORY 4u
@@ -300,7 +333,7 @@ typedef struct cdisasm_ia64_dependency {
     cdisasm_ia64_dependency_location first, second;
     uint32_t resource_id, resource_index;
     uint16_t manual_page; /* SDM3 printed 3:page, or SDM-U when source_update=1 */
-    uint8_t kind, confidence, semantics, source_update;
+    uint8_t kind, confidence, semantics, source_update, remedy;
 } cdisasm_ia64_dependency;
 typedef void (CDISASM_CALL *cdisasm_ia64_dependency_callback)(const cdisasm_ia64_dependency *dependency, void *user);
 typedef struct cdisasm_ia64_dependency_options {
@@ -319,6 +352,8 @@ typedef struct cdisasm_ia64_dependency_options {
      * establish new disjoint pairs; no GR values or CFG inference is supplied. */
     uint64_t predicate_known, predicate_value;
     const uint64_t *predicate_disjoint;
+    /* CDISASM_IA64_DEP_OPTION_* bits; any other bit is a bad argument. */
+    uint32_t flags;
 } cdisasm_ia64_dependency_options;
 typedef struct cdisasm_ia64_dependency_report {
     uint32_t issues;
@@ -332,8 +367,9 @@ CDISASM_API const char *CDISASM_CALL cdisasm_ia64_dependency_resource_name(uint3
  * resource overlap is unresolved. An unknown numeric index can still overlap
  * definitely when both accesses use the same unchanged index GR.
  * Ordinary hazards are checked within groups; the PR63 WAR rule requires an
- * actual stop even across taken branches. DATA/INSTR/special serialization
- * is not evaluated, including within a group. Empty input is
+ * actual stop even across taken branches. DATA/INSTR serialization and the
+ * two resolved special cases are checked along the whole path, within and
+ * across groups; a pair can be reported once per semantics. Empty input is
  * valid. Ordered projections (logical_count 1..3) of decoded bundle records
  * are accepted; instruction stop_after is authoritative and bytes/template are
  * not re-decoded. resource_index is the architectural register number for GR,
