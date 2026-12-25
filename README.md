@@ -56,19 +56,28 @@ also evaluated. All six CFM rows preserve rotating-operand and predicate
 exceptions. DAHR RAW uses selected indices; its literal WAW row requires
 boundaries even for differing direct targets. A bounded RSE Rule14 model checks
 shared hidden RNATBitIndex/ndirty/BspLoad/BOF/CFLE/StoreReg/LoadReg components
-for BSPSTORE writes, loadrs, flushrs, calls, returns, cover and rfi. Full
-RSE/frame effects and serialization remain incomplete. Of the 57 literal
-nongroup rows (42 DATA, five INSTR, nine SC and one implementation-specific),
-56 selected serialization rows are excluded from the positive-group evaluator.
-The unresolved GPTA selector also remains outside evaluation. Compiled classes preserve the literal tables with separately
+for BSPSTORE writes, loadrs, flushrs, calls, returns, cover, rfi and the
+mandatory RSE stores of a growing alloc. Full RSE/frame effects remain
+incomplete. Serialization is checked along the supplied path, within and
+across groups: 48 of the 57 literal nongroup rows (41 DATA, five INSTR and the
+InService WAW and CR[TPR] Rule17 special cases) are evaluated against srlz.d,
+srlz.i and rfi placement, including predicated serializers. A stop never
+serializes. Each report carries its table semantics and a remedy (a group
+boundary or a serialization); an option adds uncounted advice for a srlz that
+shares its writer's group. The CR[GPTA] row, CPUID, the CR[EOI]/CR[IVR]/CR[LID]
+special cases and PMC-to-PMD remain unevaluated. A predicated short
+br.cond/br.call/br.ret is taken whenever its own writes occur, so those writes
+never pair with later instructions of the same group. Compiled classes preserve the literal tables with separately
 cited instruction-page and resource-row corrections.
 Every nonempty report explicitly returns
 `CDISASM_IA64_DEP_INCOMPLETE`. See `cdisasm_ia64.h` for the supported rules,
 predicate inputs, branch outcomes and remaining implicit-resource limitations.
 xxasm automatic layout inserts stops for modeled hazards and mandatory leading
-or trailing boundaries. Explicit bundles preserve written bytes and expose
+or trailing boundaries, including the stops a written srlz needs; it never
+inserts a serialization instruction and reports an open requirement as a
+warning. Explicit bundles preserve written bytes and expose
 warnings or opt-in errors; this partial checking is not a dependency-free
-certificate. Supplied runtime identities, conditional branch paths and the full
+certificate. Supplied runtime identities, branch-target paths and the full
 resource/exception matrix still need work.
 
 For CPU profiles, decoding behavior, coverage and known limitations, see

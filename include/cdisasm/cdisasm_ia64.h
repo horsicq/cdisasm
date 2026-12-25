@@ -268,7 +268,8 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
  * overlap remains possible. RSE Rule14 uses positively identified hidden
  * RNATBitIndex/ndirty/BspLoad/BOF/CFLE/StoreReg/LoadReg components for
  * mov-to-BSPSTORE/loadrs/flushrs/calls/returns/cover/rfi (SDM2 section6.5-6.9
- * pp2:142-146). These are positive effects only. Component witnesses are merged
+ * pp2:142-146) and for the mandatory RSE stores of an alloc with a nonzero
+ * frame size (SDM3 pp3:16-17,287). These are positive effects only. Component witnesses are merged
  * into one RSE report per pair/kind. Missing membership is unresolved, not
  * proof of disjointness. Other RSE/indirect effects remain incomplete.
  * A predicated short br.cond/br.call/br.ret is taken exactly when its
@@ -282,7 +283,8 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
  * srlz.d (data only), srlz.i or rfi in a later group; a reader after srlz.d
  * may share its group, a reader after srlz.i/rfi must be in a later group.
  * A predicated srlz counts only when its qualifier is known one or is the
- * unchanged qualifier of the writer or reader. Unmet requirements are
+ * unchanged qualifier of the writer or reader; a correctly placed srlz with
+ * any other unresolved qualifier makes the report possible. Unmet requirements are
  * reported with semantics DATA, INSTR or SPECIAL and are included in the
  * definite/possible totals. SPECIAL reports are the two resolved special
  * cases, both needing data serialization: IVR read -> IVR read/EOI write and

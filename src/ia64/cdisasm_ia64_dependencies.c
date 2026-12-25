@@ -896,12 +896,15 @@ static int dep_serializer_runs(const dep_node *event, const dep_node *first, con
  * instruction occupy three separate groups. Section3.2.2 pp2:18-19: srlz.d
  * must be in a later group than the writer and precede the dependent
  * instruction, whose group it may share. Instruction serialization also
- * performs data serialization, under its own three-group contract. */
+ * performs data serialization, under its own three-group contract.
+ * Returns 1 when a serialization is proven, 2 when a correctly placed
+ * serializer has an unresolved qualifying predicate, else 0. */
 static int dep_serialized(const dep_node *nodes, const size_t *events, size_t event_count,
                           const dep_node *first, const dep_access *a,
                           const dep_node *second, const dep_access *b, unsigned requirement)
 {
     size_t i;
+    int maybe = 0;
     for (i = event_count; i-- > 0;) {
         const dep_node *event = &nodes[events[i]];
         if (event <= first) break;
@@ -910,8 +913,10 @@ static int dep_serialized(const dep_node *nodes, const size_t *events, size_t ev
             if (requirement == DEP_SERIALIZE_INSTR) continue;
         } else if (second->group <= event->group) continue;
         if (dep_serializer_runs(event, first, a, second, b)) return 1;
+        /* Correctly placed, but its qualifying predicate is not known. */
+        if (event->guard.enabled != CDISASM_IA64_EFFECT_FALSE) maybe = 2;
     }
-    return 0;
+    return maybe;
 }
 
 static void dep_serial_compare(const dep_node *nodes, const size_t *events, size_t event_count,
@@ -950,7 +955,11 @@ static void dep_serial_compare(const dep_node *nodes, const size_t *events, size
                 uncertain = 1;
             }
         }
-        if (dep_serialized(nodes, events, event_count, first, a, second, b, requirement)) continue;
+        {
+            int serialized = dep_serialized(nodes, events, event_count, first, a, second, b, requirement);
+            if (serialized == 1) continue;
+            if (serialized) uncertain = 1;
+        }
         confidence = dep_confidence(first, a, second, b, uncertain);
         if (!confidence) continue;
         memset(&d, 0, sizeof(d));
@@ -958,7 +967,7 @@ static void dep_serial_compare(const dep_node *nodes, const size_t *events, size
             /* srlz.i/rfi already present: only the reader's own group is wrong. */
             dep_node later = *second;
             later.group = second->group + 1u;
-            d.remedy = dep_serialized(nodes, events, event_count, first, a, &later, b, requirement) ?
+            d.remedy = dep_serialized(nodes, events, event_count, first, a, &later, b, requirement) == 1 ?
                        CDISASM_IA64_DEP_REMEDY_GROUP : CDISASM_IA64_DEP_REMEDY_SERIALIZE;
         }
         d.first = first->location;
