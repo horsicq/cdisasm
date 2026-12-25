@@ -847,7 +847,7 @@ static cdisasm_status t32_decode_extra_load_store(uint32_t word, uint64_t addres
         writeback = (word >> 21) & 1u;
         add = (word >> 23) & 1u;
         offset = (word & 255u) << 2;
-        if (rt == 15u || rt2 == 15u || rt == rt2 || (rn == 15u && (!load || writeback != 0u)) || (writeback != 0u && (rn == rt || rn == rt2))) {
+        if (rt == 15u || rt2 == 15u || (load != 0u && rt == rt2) || (rn == 15u && (!load || writeback != 0u)) || (writeback != 0u && (rn == rt || rn == rt2))) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
         instruction->name_id = load != 0u ? CDISASM_ARM_NAME_LDRD : CDISASM_ARM_NAME_STRD;

@@ -831,9 +831,10 @@ static cdisasm_status mips_cop1(uint32_t w, cdisasm_mips_mode mode, cdisasm_mips
     i->instruction_flags |= CDISASM_MIPS_INSTRUCTION_FLAG_FLOATING_POINT;
     if (!mips_feature(features, 1u)) return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
     {
+        /* Below format 16 the low bits are a branch offset, not a function. */
         cdisasm_status extended = mips_cop1_extended(w, mode, rev, features, i);
-        if (extended != CDISASM_STATUS_UNSUPPORTED_INSTRUCTION || fmt == 22u || (fn == 38u && (fmt == 16u || fmt == 20u)) || (!mips_r6(rev) && fn >= 48u && (fd & 1u)) ||
-            (!mips_r6(rev) && fn >= 28u && fn <= 31u))
+        if (extended != CDISASM_STATUS_UNSUPPORTED_INSTRUCTION || fmt == 22u || (fn == 38u && (fmt == 16u || fmt == 20u)) || (!mips_r6(rev) && fmt >= 16u && fn >= 48u && (fd & 1u)) ||
+            (!mips_r6(rev) && fmt >= 16u && fn >= 28u && fn <= 31u))
             return extended;
     }
     if (fmt == 3u || fmt == 7u) {
