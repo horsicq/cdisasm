@@ -14,11 +14,37 @@
 - Add optional supplied-CFM validation, register mapping and selected frame
   effects without changing stateless decoding or existing structure layouts.
   NaT, privilege, PSR/RSC faults and RSE spill/fill remain execution-only.
-- Add partial instruction-group dependency analysis over generated manual
-  classes: explicit registers, AR/FPSR, PSR/CR, indirect/translation resources,
-  CFM, DAHR and seven proven RSE components. Reports distinguish definite and
-  possible hazards and remain INCOMPLETE. Serialization, remaining hidden
-  effects, dynamic identities and the full exception matrix remain open.
+- Add instruction-group dependency analysis over generated manual classes:
+  explicit registers, AR/FPSR, PSR/CR, indirect/translation resources, CFM,
+  DAHR and RSE Rule14 with seven hidden components for every member of the
+  RSE reader and writer classes. Reports distinguish definite and possible
+  hazards. Every nonempty report remains INCOMPLETE: a report without
+  conflicts is not a dependency-free certificate.
+- Check serialization along the supplied path, within and across groups: 51
+  of the 57 nongroup rows (41 DATA, five INSTR, five special cases) against
+  `srlz.d`, `srlz.i` and `rfi` placement, including predicated serializers.
+  Reports carry the table semantics and a remedy (group boundary or
+  serialization); an option adds advice records for a misplaced `srlz`.
+- Treat a predicated short `br.cond`/`br.call`/`br.ret` as taken whenever its
+  own writes occur, and a p0 short branch and `br.ia` as always ending their
+  group. Let the caller mark a bundle as a join (predicate and index-register
+  knowledge is dropped) or as a path start (nothing carries over).
+- Add the incremental `cdisasm_ia64_dependency_session_*` API (create, append,
+  supply, mark, rollback, destroy, with a probe flag); the batch function is
+  a wrapper around a session.
+- Accept known machine state (`cdisasm_ia64_dependency_state`: GR values and
+  CFM.sor), supplied by the caller or derived from `movl`/`adds`/`addl` and
+  `alloc` on the path, to prove or exclude indirect-index, region, UNAT-bit
+  and rotating-register overlaps.
+- Public dependency structures grew inside the unpublished 12.21.0 line:
+  `cdisasm_ia64_dependency.remedy` (in existing padding) and trailing
+  `flags`, `bundle_entry` and `state` members of
+  `cdisasm_ia64_dependency_options`. Callers that zero-initialize the options
+  stay source-compatible; no released ABI is affected.
+- Not settled by the manuals and not evaluated: the CR[GPTA] register number,
+  the CPUID row, CR[LID] write-after-write, the three CR[EOI]/CR[IVR] rows
+  without a second instruction class and implementation-specific RSE state.
+  Branch targets are not followed.
 - Correct ignored-field masks, PSR immediate masks and br.ia predication;
   refine optional/native facilities and expose operand-aware CPUID requirements.
   Add checked shared alias expansion, enforce imm21 for generic MLX aliases,

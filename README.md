@@ -86,10 +86,16 @@ xxasm automatic layout inserts stops for modeled hazards and mandatory leading
 or trailing boundaries, including the stops a written srlz needs; it never
 inserts a serialization instruction and reports an open requirement as a
 warning. Explicit bundles preserve written bytes and expose
-warnings or opt-in errors; this partial checking is not a dependency-free
-certificate. Supplied runtime identities and the full resource/exception
-matrix still need work; branch targets are not followed, the caller marks
-joins.
+warnings or opt-in errors; this checking is not a dependency-free
+certificate. Branch targets are not followed: the caller marks joins. Register
+values that the path does not establish stay unknown unless the caller
+supplies them. The dependency structures grew inside the unpublished 12.21.0
+line (`remedy`, and the trailing `flags`, `bundle_entry` and `state` option
+members); callers that zero-initialize the options stay source-compatible.
+Two xxasm design decisions are open and not made in this release: whether
+xxasm may insert `srlz` instructions (now it never does), and whether it gets
+directives that restate predicate relations or register values after a label
+(GNU has `.pred.rel` and `.reg.val`).
 
 For CPU profiles, decoding behavior, coverage and known limitations, see
 [architecture coverage](docs/architecture-coverage.md). Additional details are
