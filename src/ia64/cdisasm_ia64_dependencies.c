@@ -48,7 +48,9 @@ typedef struct dep_access {
 } dep_access;
 
 typedef struct dep_node {
+    /* Points at copy: a session outlives the caller's bundle records. */
     const cdisasm_ia64_instruction *instruction;
+    cdisasm_ia64_instruction copy;
     const cdisasm_ia64_form *form;
     cdisasm_ia64_dependency_location location;
     dep_access *access;
@@ -58,10 +60,19 @@ typedef struct dep_node {
     dep_guard guard;
     size_t predicate_version[64];
     size_t count, serial_count, group, stop, index_version;
-    uint8_t index_register;
+    /* Values, when known, of the index GR and of the base GR of the only
+     * memory operand, both as they were before this instruction executed. */
+    uint64_t index_value, memory_value;
+    uint8_t index_register, index_known, memory_known;
     uint8_t serializer, serial_first, serial_instr;
     uint8_t branch_reader, call, loop, counted, ret, alloc, move_br, unpredicatable, taken_only;
 } dep_node;
+
+/* Possibly executed serializers in path order: [0] srlz.d, [1] srlz.i/rfi. */
+typedef struct dep_events {
+    size_t *list[2];
+    size_t count[2];
+} dep_events;
 
 static int dep_name(const char *name, const char *prefix)
 {
@@ -146,6 +157,18 @@ static unsigned dep_pr_style(const char *name, unsigned operand)
     return 0;
 }
 
+/* A short br.cond/br.call/br.ret is taken exactly when its qualifying
+ * predicate is one (SDM3 br pp3:22-26), and PR0 always reads as one (SDM1
+ * section3.1.4 p1:26). With qp zero it transfers on every execution, so its
+ * instruction group always ends there (SDM1 section3.4 p1:40). br.ia is
+ * taken unconditionally and has no qualifying predicate (SDM3 br p3:21). */
+static int dep_always_taken(const cdisasm_ia64_instruction *ins, const cdisasm_ia64_form *form)
+{
+    if (dep_name(form->name, "br.ia")) return 1;
+    return form->predicated && !ins->qp &&
+           (dep_name(form->name, "br.cond") || dep_name(form->name, "br.call") || dep_name(form->name, "br.ret"));
+}
+
 static void dep_classify(dep_node *node)
 {
     const char *name = node->form->name;
@@ -212,6 +235,9 @@ typedef struct dep_table_rule_context {
     unsigned mode;
     /* Serialization rows additionally use Rules4 and17. */
     int serial;
+    /* Known dynamic value of the instruction's index GR, if any. */
+    int selected_known;
+    uint64_t selected;
 } dep_table_rule_context;
 
 static int dep_rse_component(const cdisasm_ia64_instruction *ins, const cdisasm_ia64_form *form,
@@ -294,8 +320,15 @@ static int dep_table_rule(uint32_t rules, const cdisasm_ia64_instruction *ins,
          * may select each enumerated resource; confidence is refined below. */
         if (context->resource == IA64_DEP_RESOURCE_DAHR && context->mode == DEP_READ)
             for (i = 0; i < ins->operand_count; ++i)
-                if (ins->operand[i].kind == ia64_dependency_dahr.indirect_kind &&
-                    (ins->operand[i].value || context->index == 0)) found = 1;
+                if (ins->operand[i].kind == ia64_dependency_dahr.indirect_kind) {
+                    /* A known index value selects exactly one register, or
+                     * none of the enumerated ones. */
+                    if (!ins->operand[i].value) found |= context->index == 0;
+                    else if (context->selected_known)
+                        found |= context->index == ((context->selected >> ia64_dependency_dahr.bit) &
+                                                    ((UINT64_C(1) << ia64_dependency_dahr.width) - 1u));
+                    else found = 1;
+                }
         if (!found) return IA64_DEP_MATCH_NO;
     }
     /* Rules3/6 select a dynamic register instance. The row-side program
@@ -307,7 +340,10 @@ static int dep_table_rule(uint32_t rules, const cdisasm_ia64_instruction *ins,
         uint32_t index_rule = rules & ((UINT32_C(1) << 2) | (UINT32_C(1) << 5));
         if (!selector->rule || index_rule != (UINT32_C(1) << (selector->rule - 1u)))
             return IA64_DEP_MATCH_PENDING;
-        if (dep_index_register(ins, context->resource) < 0) return IA64_DEP_MATCH_NO;
+        /* The PMC# special-case row names a PMD reader (Table5-2 p3:379). */
+        if (dep_index_register(ins, context->resource) < 0 &&
+            !(context->serial && context->resource == IA64_DEP_RESOURCE_PMC && context->mode == DEP_READ &&
+              dep_index_register(ins, IA64_DEP_RESOURCE_PMD) >= 0)) return IA64_DEP_MATCH_NO;
     }
     /* Rule7 uses the immediate mask, not the dynamic GR value of mov psr.
      * PSR field positions are generated from SDM2 Table3-2 pp2:24-28. */
@@ -366,7 +402,7 @@ static int dep_table_rule(uint32_t rules, const cdisasm_ia64_instruction *ins,
 static int dep_table_expression(uint32_t expression, const dep_node *node,
                              uint32_t resource, uint32_t index, unsigned mode)
 {
-    dep_table_rule_context context = {resource, index, mode, 0};
+    dep_table_rule_context context = {resource, index, mode, 0, node->index_known, node->index_value};
     /* Section5.3.1 p3:374 / SDM-U p266: rum/sum read PSR.sp only
      * when their encoded user mask selects PSR.up (bit2). */
     if (resource == IA64_DEP_RESOURCE_PSR_SP && mode == DEP_READ &&
@@ -496,8 +532,10 @@ static unsigned dep_cfm_semantics(const dep_node *first, const dep_access *a,
     return semantics;
 }
 
+/* rotating_end is the first GR number above the rotating region when CFM.sor
+ * is known on this path, else zero. */
 static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const dep_predicates *pending,
-                           dep_access *access)
+                           unsigned rotating_end, dep_access *access)
 {
     const cdisasm_ia64_instruction *ins = node->instruction;
     const cdisasm_ia64_form *form = node->form;
@@ -532,7 +570,7 @@ static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const de
         case CDISASM_IA64_OP_GR:
             if (value && !alat_selector) dep_add(access, &count, IA64_DEP_RESOURCE_GR, value, mode,
                                checkload && mode == DEP_WRITE ? DEP_CHECKLOAD : 0, guard);
-            if (value >= 32) may_rotate = 1;
+            if (value >= 32) { if (!rotating_end) may_rotate = 1; else if (value < rotating_end) rotating = 1; }
             break;
         case CDISASM_IA64_OP_FR:
             if (value >= 2 && !alat_selector) dep_add(access, &count, IA64_DEP_RESOURCE_FR, value, mode,
@@ -557,7 +595,7 @@ static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const de
                 if (load_postinc || (rules & (CDISASM_IA64_OPERANDS_LOAD_UPDATE | CDISASM_IA64_OPERANDS_BASE_UPDATE)))
                     dep_add(access, &count, IA64_DEP_RESOURCE_GR, value, DEP_WRITE, 0, guard);
             }
-            if (value >= 32) may_rotate = 1;
+            if (value >= 32) { if (!rotating_end) may_rotate = 1; else if (value < rotating_end) rotating = 1; }
             break;
         case CDISASM_IA64_OP_PR_FILE:
         case CDISASM_IA64_OP_PR_ROT: {
@@ -578,7 +616,7 @@ static size_t dep_accesses(dep_node *node, const dep_predicates *entry, const de
              * Group requirements use compiled resource rows below. */
             if (kind >= CDISASM_IA64_OP_RR && kind <= CDISASM_IA64_OP_DAHR_INDIRECT && value) {
                 dep_add(access, &count, IA64_DEP_RESOURCE_GR, value, DEP_READ, 0, guard);
-                if (value >= 32) may_rotate = 1;
+                if (value >= 32) { if (!rotating_end) may_rotate = 1; else if (value < rotating_end) rotating = 1; }
             }
             break;
         }
@@ -654,6 +692,29 @@ static void dep_predicate_effect(const dep_node *node, const dep_predicates *ent
     }
 }
 
+/* The register instance an indirect access selects, when it is known: r0
+ * always selects zero; otherwise the known value of the index GR, in the bits
+ * the selector names (Rule3 bits7:0, Rule6 bits63:61; SDM3 p3:388). */
+static int dep_selected(const dep_node *node, uint32_t resource, uint64_t *selected)
+{
+    const ia64_dependency_indirect_selector *selector = &ia64_dependency_indirect_selectors[resource];
+    int index = dep_index_register(node->instruction, resource);
+    if (index < 0) return 0;
+    if (!index) { *selected = 0; return 1; }
+    if (!node->index_known) return 0;
+    *selected = (node->index_value >> selector->bit) & ((UINT64_C(1) << selector->width) - 1u);
+    return 1;
+}
+
+/* st8.spill and ld8.fill access the UNAT bit numbered by bits8:3 of the
+ * memory address (SDM3 section5.3.1 p3:374). */
+static int dep_unat_bit(const dep_node *node, const dep_access *access, uint32_t *bit)
+{
+    if (!(access->flags & DEP_UNAT_PART) || !node->memory_known) return 0;
+    *bit = (uint32_t)((node->memory_value >> 3) & 63u);
+    return 1;
+}
+
 static unsigned dep_semantics(const dep_node *first, const dep_access *a, const dep_node *second,
                                const dep_access *b, unsigned kind, int *uncertain)
 {
@@ -671,7 +732,12 @@ static unsigned dep_semantics(const dep_node *first, const dep_access *a, const 
         /* Section5.3.1 p3:374 identifies UNAT bits through address[8:3].
          * Without runtime address values, two partial accesses may name
          * different bits; a whole-register transfer necessarily overlaps. */
-        if (r == IA64_DEP_RESOURCE_AR_UNAT && (a->flags & DEP_UNAT_PART) && (b->flags & DEP_UNAT_PART)) *uncertain = 1;
+        if (r == IA64_DEP_RESOURCE_AR_UNAT && (a->flags & DEP_UNAT_PART) && (b->flags & DEP_UNAT_PART)) {
+            uint32_t x, y;
+            if (dep_unat_bit(first, a, &x) && dep_unat_bit(second, b, &y)) {
+                if (x != y) return 0;
+            } else *uncertain = 1;
+        }
         /* DAHR's % entries are independent (SDM-U p265). RAW uses Rule1
          * and its indirect M43 source may select any one of them. WAW row268
          * p277 deliberately lacks Rule1: even differing direct M50 targets
@@ -680,16 +746,21 @@ static unsigned dep_semantics(const dep_node *first, const dep_access *a, const 
             unsigned j;
             for (j = 0; j < second->instruction->operand_count; ++j)
                 if (second->instruction->operand[j].kind == ia64_dependency_dahr.indirect_kind &&
-                    second->instruction->operand[j].value) *uncertain = 1;
+                    second->instruction->operand[j].value && !second->index_known) *uncertain = 1;
         }
         if (ia64_dependency_indirect_selectors[r].kind) {
             int left = dep_index_register(first->instruction, r);
             int right = dep_index_register(second->instruction, r);
-            /* r0 is always zero. The same unmodified logical GR has the same
-             * selected bits, even when their numeric value is unknown. A GR
-             * write or bank/frame remapping invalidates that identity proof.
-             * Different GRs may hold equal values; never treat them as disjoint. */
-            if (left < 0 || right < 0 || left != right ||
+            uint64_t x, y;
+            /* r0 is always zero. Two known index values select the same
+             * register or provably different ones. Otherwise the same
+             * unmodified logical GR has the same selected bits, even when
+             * their numeric value is unknown. A GR write or bank/frame
+             * remapping invalidates that identity proof. Different GRs of
+             * unknown value may hold equal values; never treat them as disjoint. */
+            if (dep_selected(first, r, &x) && dep_selected(second, r, &y)) {
+                if (x != y) return 0;
+            } else if (left < 0 || right < 0 || left != right ||
                 (left && first->index_version != second->index_version)) *uncertain = 1;
         }
         return dep_table_semantics(first, second, r, a->index, kind);
@@ -768,9 +839,14 @@ static uint64_t dep_compare(const dep_node *first, const dep_node *second,
          * overlap but are not architectural register numbers; merge witnesses
          * for the same pair/kind into the singleton public index. */
         if (a->resource == IA64_DEP_RESOURCE_RSE) d.resource_index = 0;
-        if (ia64_dependency_indirect_selectors[a->resource].kind &&
-            (!dep_index_register(first->instruction, a->resource) ||
-             !dep_index_register(second->instruction, a->resource))) d.resource_index = 0;
+        if (ia64_dependency_indirect_selectors[a->resource].kind) {
+            uint64_t x;
+            if (dep_selected(first, a->resource, &x) || dep_selected(second, a->resource, &x)) d.resource_index = (uint32_t)x;
+        }
+        if (a->resource == IA64_DEP_RESOURCE_AR_UNAT) {
+            uint32_t x;
+            if (dep_unat_bit(first, a, &x) || dep_unat_bit(second, b, &x)) d.resource_index = x;
+        }
         d.kind = (uint8_t)kind;
         d.semantics = (uint8_t)semantics;
         d.confidence = (uint8_t)confidence;
@@ -808,12 +884,25 @@ static int dep_cr_operand(const dep_node *node, unsigned cr, int destination)
  * primary section states the serialization:
  * - InService WAW (Table5-3 p3:385): an IVR read needs data serialization
  *   before the next IVR read or EOI write, and an EOI write before the next
- *   IVR read (SDM2 sections5.8.3.2/5.8.3.4 pp2:123-124). EOI after EOI has no
- *   stated requirement and is excluded pairwise.
+ *   IVR read (SDM2 sections5.8.3.2/5.8.3.4 pp2:123-124).
+ * - CR[EOI] WAW and the EOI/EOI pair of InService WAW (p3:385): section
+ *   5.8.3.4 p2:124 requires data serialization after an EOI write before
+ *   "a given point" at which its in-service indication must be cleared. A
+ *   following EOI write removes the highest priority vector then in service,
+ *   but the text does not name it as such a point: reported as possible only.
  * - CR[TPR] with Rule17 (Table5-2 p3:378): data serialization before PSR.i,
  *   PSR.pp or PSR.up is set (SDM2 section5.8.3.3 pp2:123-124).
- * CPUID (implementation specific), CR[EOI], CR[IVR], CR[LID] and PMC#->PMD
- * special cases are not evaluated. */
+ * - CR[LID] RAW (p3:378): reads of a control register must be data serialized
+ *   with prior writes to the same register (SDM2 section3.3.3 p2:29).
+ * - PMC# -> PMD (p3:379): updates to generic PMC registers require data
+ *   serialization before an affected PMD register is accessed (SDM2 section
+ *   7.2.1 p2:158). Which PMD a PMC write affects depends on both dynamic
+ *   indices and on the implementation: reported as possible only.
+ * Not evaluated: CR[LID] WAW (in-flight values of several writers are
+ * permitted, section3.2.3 p2:19, and section5.8.3.1 p2:122 states nothing
+ * between two writes), CR[GPTA] (selector unresolved) and CPUID
+ * (implementation specific). CR[EOI] RAW, CR[IVR] RAW and CR[IVR] WAW have an
+ * empty side ("none") and can never pair. */
 static unsigned dep_serial_requirement(const ia64_dependency_row *row)
 {
     if (!dep_is_table_resource(row->resource)) return 0;
@@ -821,7 +910,10 @@ static unsigned dep_serial_requirement(const ia64_dependency_row *row)
     if (row->semantics == CDISASM_IA64_DEP_INSTR) return DEP_SERIALIZE_INSTR;
     if (row->semantics == CDISASM_IA64_DEP_SPECIAL &&
         ((row->resource == IA64_DEP_RESOURCE_INSERVICE && row->kind == CDISASM_IA64_DEP_WAW) ||
-         (row->resource == IA64_DEP_RESOURCE_CR_TPR && row->kind == CDISASM_IA64_DEP_RAW)))
+         (row->resource == IA64_DEP_RESOURCE_CR_EOI && row->kind == CDISASM_IA64_DEP_WAW) ||
+         (row->resource == IA64_DEP_RESOURCE_CR_TPR && row->kind == CDISASM_IA64_DEP_RAW) ||
+         (row->resource == IA64_DEP_RESOURCE_CR_LID && row->kind == CDISASM_IA64_DEP_RAW) ||
+         (row->resource == IA64_DEP_RESOURCE_PMC && row->kind == CDISASM_IA64_DEP_RAW)))
         return DEP_SERIALIZE_DATA;
     return 0;
 }
@@ -829,7 +921,7 @@ static unsigned dep_serial_requirement(const ia64_dependency_row *row)
 static int dep_serial_expression(uint32_t expression, const dep_node *node,
                                  uint32_t resource, uint32_t index, unsigned mode)
 {
-    dep_table_rule_context context = {resource, index, mode, 1};
+    dep_table_rule_context context = {resource, index, mode, 1, node->index_known, node->index_value};
     if (resource == IA64_DEP_RESOURCE_PSR_SP && mode == DEP_READ &&
         (dep_name(node->form->name, "rum") || dep_name(node->form->name, "sum")) &&
         !(node->instruction->operand[0].value & ia64_dependency_psr_masks[IA64_DEP_RESOURCE_PSR_UP]))
@@ -898,28 +990,36 @@ static int dep_serializer_runs(const dep_node *event, const dep_node *first, con
  * instruction, whose group it may share. Instruction serialization also
  * performs data serialization, under its own three-group contract.
  * Returns 1 when a serialization is proven, 2 when a correctly placed
- * serializer has an unresolved qualifying predicate, else 0. */
-static int dep_serialized(const dep_node *nodes, const size_t *events, size_t event_count,
+ * serializer has an unresolved qualifying predicate, else 0. Data and
+ * instruction serializers are kept in separate lists, so an INSTR requirement
+ * never walks srlz.d. Of each list only the DEP_MAX_PENDING most recent
+ * entries after the writer are examined, which bounds the cost per pair; an
+ * older one leaves the requirement unresolved (2). */
+static int dep_serialized(const dep_node *nodes, const dep_events *events,
                           const dep_node *first, const dep_access *a,
                           const dep_node *second, const dep_access *b, unsigned requirement)
 {
-    size_t i;
+    unsigned kind;
     int maybe = 0;
-    for (i = event_count; i-- > 0;) {
-        const dep_node *event = &nodes[events[i]];
-        if (event <= first) break;
-        if (event->group <= first->group) continue;
-        if (event->serializer == DEP_SERIALIZE_DATA) {
-            if (requirement == DEP_SERIALIZE_INSTR) continue;
-        } else if (second->group <= event->group) continue;
-        if (dep_serializer_runs(event, first, a, second, b)) return 1;
-        /* Correctly placed, but its qualifying predicate is not known. */
-        if (event->guard.enabled != CDISASM_IA64_EFFECT_FALSE) maybe = 2;
+    for (kind = requirement == DEP_SERIALIZE_INSTR ? 1u : 0u; kind < 2u; ++kind) {
+        size_t i, examined = 0;
+        for (i = events->count[kind]; i-- > 0;) {
+            const dep_node *event = &nodes[events->list[kind][i]];
+            if (event <= first) break;
+            if (examined++ == DEP_MAX_PENDING) {
+                maybe = 2;
+                break;
+            }
+            if (event->group <= first->group || (kind && second->group <= event->group)) continue;
+            if (dep_serializer_runs(event, first, a, second, b)) return 1;
+            /* Correctly placed, but its qualifying predicate is not known. */
+            maybe = 2;
+        }
     }
     return maybe;
 }
 
-static void dep_serial_compare(const dep_node *nodes, const size_t *events, size_t event_count,
+static void dep_serial_compare(const dep_node *nodes, const dep_events *events,
                                const dep_node *first, const dep_node *second,
                                cdisasm_ia64_dependency_callback callback, void *user,
                                cdisasm_ia64_dependency_report *report)
@@ -936,27 +1036,40 @@ static void dep_serial_compare(const dep_node *nodes, const size_t *events, size
         if (a->mode != DEP_SIDE_FIRST || b->mode != DEP_SIDE_SECOND || a->resource != b->resource || a->index != b->index) continue;
         row = &ia64_dependency_rows[a->resource];
         requirement = dep_serial_requirement(row);
-        if (row->resource == IA64_DEP_RESOURCE_INSERVICE && row->semantics == CDISASM_IA64_DEP_SPECIAL &&
-            dep_cr_operand(first, 67, 1) && dep_cr_operand(second, 67, 1)) continue;
+        /* EOI after EOI and PMC# before PMD: see dep_serial_requirement. */
+        if (row->semantics == CDISASM_IA64_DEP_SPECIAL &&
+            (row->resource == IA64_DEP_RESOURCE_PMC || row->resource == IA64_DEP_RESOURCE_CR_EOI ||
+             (row->resource == IA64_DEP_RESOURCE_INSERVICE && dep_cr_operand(first, 67, 1) && dep_cr_operand(second, 67, 1))))
+            uncertain = 1;
         /* Rule17 with a dynamic mov psr.l source: the enabling bits are unknown. */
         if (row->resource == IA64_DEP_RESOURCE_CR_TPR && row->semantics == CDISASM_IA64_DEP_SPECIAL &&
             !dep_name(second->form->name, "ssm")) uncertain = 1;
         if (ia64_dependency_indirect_selectors[row->resource].kind) {
             int left = dep_index_register(first->instruction, row->resource);
             int right = dep_index_register(second->instruction, row->resource);
+            uint64_t x, y;
             if (right >= 0) {
                 /* PKR Rule4: a read of the written index belongs to the
                  * same-index impliedF row instead. r0 selects entry zero and
-                 * the same unmodified GR the same entry; otherwise unknown. */
-                if (left >= 0 && left == right && (!left || first->index_version == second->index_version)) continue;
-                uncertain = 1;
+                 * the same unmodified GR the same entry; two known values
+                 * decide it either way; otherwise unknown. */
+                if (dep_selected(first, row->resource, &x) && dep_selected(second, row->resource, &y)) {
+                    if (x == y) continue;
+                } else {
+                    if (left >= 0 && left == right && (!left || first->index_version == second->index_version)) continue;
+                    uncertain = 1;
+                }
             } else if (ia64_dependency_indirect_selectors[row->resource].rule == 6u) {
-                /* RR Rule6: only the region selected by address bits63:61. */
-                uncertain = 1;
+                /* RR Rule6: only the region selected by address bits63:61.
+                 * A reader whose only address is a memory operand with a
+                 * known base names its region. */
+                if (dep_selected(first, row->resource, &x) && second->memory_known) {
+                    if (x != second->memory_value >> 61) continue;
+                } else uncertain = 1;
             }
         }
         {
-            int serialized = dep_serialized(nodes, events, event_count, first, a, second, b, requirement);
+            int serialized = dep_serialized(nodes, events, first, a, second, b, requirement);
             if (serialized == 1) continue;
             if (serialized) uncertain = 1;
         }
@@ -967,16 +1080,17 @@ static void dep_serial_compare(const dep_node *nodes, const size_t *events, size
             /* srlz.i/rfi already present: only the reader's own group is wrong. */
             dep_node later = *second;
             later.group = second->group + 1u;
-            d.remedy = dep_serialized(nodes, events, event_count, first, a, &later, b, requirement) == 1 ?
+            d.remedy = dep_serialized(nodes, events, first, a, &later, b, requirement) == 1 ?
                        CDISASM_IA64_DEP_REMEDY_GROUP : CDISASM_IA64_DEP_REMEDY_SERIALIZE;
         }
         d.first = first->location;
         d.second = second->location;
         d.resource_id = row->resource;
         d.resource_index = a->index;
-        if (ia64_dependency_indirect_selectors[row->resource].kind &&
-            (!dep_index_register(first->instruction, row->resource) ||
-             !dep_index_register(second->instruction, row->resource))) d.resource_index = 0;
+        if (ia64_dependency_indirect_selectors[row->resource].kind) {
+            uint64_t x;
+            if (dep_selected(first, row->resource, &x) || dep_selected(second, row->resource, &x)) d.resource_index = (uint32_t)x;
+        }
         d.kind = row->kind;
         d.semantics = row->semantics;
         d.confidence = (uint8_t)confidence;
@@ -1017,29 +1131,46 @@ static const cdisasm_ia64_form *dep_validate_instruction(const cdisasm_ia64_inst
     return form;
 }
 
-uint32_t CDISASM_CALL cdisasm_ia64_analyze_dependencies(const cdisasm_ia64_bundle *bundles, size_t bundle_count,
-                                                       const cdisasm_ia64_dependency_options *options,
-                                                       cdisasm_ia64_dependency_callback callback, void *user,
-                                                       cdisasm_ia64_dependency_report *report)
+/* Validates one bundle record and its three optional branch outcomes. */
+static uint32_t dep_validate_bundle(const cdisasm_ia64_bundle *bundle, const uint8_t *taken)
 {
-    cdisasm_ia64_dependency_report out = {0, 0, 0, 0, 0, 0};
-    dep_predicates entry, pending;
-    size_t gr_version[128] = {0};
-    dep_node *nodes = NULL;
-    size_t *inflight = NULL, *events = NULL;
-    size_t inflight_count = 0, event_count = 0, instr_group = SIZE_MAX;
-    size_t b, i, n = 0, capacity = 0, group = 0, stop = 0, stop_start = 0;
+    unsigned next_slot = 0, p;
+    size_t i;
+    if (bundle->status != CDISASM_STATUS_OK || !bundle->logical_count || bundle->logical_count > 3)
+        return CDISASM_IA64_DEP_BAD_INSTRUCTION;
+    for (i = 0; i < bundle->logical_count; ++i) {
+        const cdisasm_ia64_instruction *ins = &bundle->instruction[i];
+        const cdisasm_ia64_form *form = dep_validate_instruction(ins);
+        if (!form || ins->slot_index < next_slot) return CDISASM_IA64_DEP_BAD_INSTRUCTION;
+        next_slot = ins->slot_index + ins->slot_span;
+    }
+    if (taken) for (p = 0; p < 3; ++p) {
+        const cdisasm_ia64_instruction *branch = NULL;
+        const cdisasm_ia64_form *form = NULL;
+        if (taken[p] > CDISASM_IA64_EFFECT_UNKNOWN) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+        for (i = 0; i < bundle->logical_count; ++i)
+            if (bundle->instruction[i].slot_index == p) {
+                branch = &bundle->instruction[i];
+                form = &cdisasm_ia64_forms()[branch->form_id - 1];
+            }
+        if (taken[p] != CDISASM_IA64_EFFECT_UNKNOWN && (!form || !dep_name(form->name, "br")))
+            return CDISASM_IA64_DEP_BAD_ARGUMENT;
+        /* An always-taken branch cannot be supplied as not taken. */
+        if (taken[p] == CDISASM_IA64_EFFECT_FALSE && dep_always_taken(branch, form)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    }
+    return 0;
+}
+
+/* Predicate knowledge at the start of the path. */
+static uint32_t dep_entry_state(const cdisasm_ia64_dependency_options *options, dep_predicates *entry)
+{
     unsigned p, q;
-    int new_group = 1;
-    int advice = options && (options->flags & CDISASM_IA64_DEP_OPTION_SERIALIZER_ADVICE);
-    if (options && (options->flags & ~CDISASM_IA64_DEP_OPTION_SERIALIZER_ADVICE)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
-    if (!report || (bundle_count && !bundles) || bundle_count > SIZE_MAX / 3) return CDISASM_IA64_DEP_BAD_ARGUMENT;
-    memset(&entry, 0, sizeof(entry));
-    entry.known = options ? options->predicate_known : 0;
-    entry.value = options ? options->predicate_value & options->predicate_known : 0;
-    if ((entry.known & 1u) && !(entry.value & 1u)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
-    entry.known |= 1;
-    entry.value |= 1;
+    memset(entry, 0, sizeof(*entry));
+    entry->known = options ? options->predicate_known : 0;
+    entry->value = options ? options->predicate_value & options->predicate_known : 0;
+    if ((entry->known & 1u) && !(entry->value & 1u)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    entry->known |= 1;
+    entry->value |= 1;
     if (options && options->predicate_disjoint) {
         for (p = 0; p < 64; ++p) {
             uint64_t mask = options->predicate_disjoint[p];
@@ -1047,110 +1178,231 @@ uint32_t CDISASM_CALL cdisasm_ia64_analyze_dependencies(const cdisasm_ia64_bundl
             if (!p && mask) return CDISASM_IA64_DEP_BAD_ARGUMENT;
             for (q = 1; q < 64; ++q)
                 if (((mask >> q) & 1u) != ((options->predicate_disjoint[q] >> p) & 1u)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
-            if ((entry.value & (UINT64_C(1) << p)) && (mask & entry.value)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
-            entry.disjoint[p] = mask;
+            if ((entry->value & (UINT64_C(1) << p)) && (mask & entry->value)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+            entry->disjoint[p] = mask;
         }
     }
-    /* Validate the entire input before callbacks or report writes. Analysis
-     * accepts ordered projections of decoded bundles, without re-decoding bytes. */
-    for (b = 0; b < bundle_count; ++b) {
-        unsigned next_slot = 0;
-        if (bundles[b].status != CDISASM_STATUS_OK || !bundles[b].logical_count || bundles[b].logical_count > 3)
-            return CDISASM_IA64_DEP_BAD_INSTRUCTION;
-        capacity += bundles[b].logical_count;
-        for (i = 0; i < bundles[b].logical_count; ++i) {
-            const cdisasm_ia64_instruction *ins = &bundles[b].instruction[i];
-            const cdisasm_ia64_form *form = dep_validate_instruction(ins);
-            if (!form || ins->slot_index < next_slot) return CDISASM_IA64_DEP_BAD_INSTRUCTION;
-            next_slot = ins->slot_index + ins->slot_span;
+    return 0;
+}
+
+/* Everything a probe may change, apart from the nodes it appends. */
+typedef struct dep_state {
+    dep_predicates entry, pending;
+    size_t gr_version[128];
+    /* GR values known at this point of the path (supplied, or produced by an
+     * executed movl/adds/addl), and CFM.sor when known (supplied, or set by
+     * alloc). gr_valid bit r covers gr_value[r]; r0 is always zero. */
+    uint64_t gr_value[128], gr_valid[2];
+    unsigned rotating_end;
+    /* Facts supplied since the last appended bundle. They describe the entry
+     * of the next one and therefore survive its JOIN/START reset. */
+    uint64_t fresh_value[128], fresh_valid[2];
+    unsigned fresh_rotating_end;
+    size_t inflight[DEP_MAX_PENDING];
+    size_t event_count[2];
+    size_t n, inflight_count, instr_group, group, stop, stop_start, bundles;
+    cdisasm_ia64_dependency_report out;
+    int new_group;
+} dep_state;
+
+static int dep_gr_known(const dep_state *st, unsigned r, uint64_t *value)
+{
+    if (r > 127) return 0;
+    if (!r) { *value = 0; return 1; }
+    if (!((st->gr_valid[r >> 6] >> (r & 63u)) & 1u)) return 0;
+    *value = st->gr_value[r];
+    return 1;
+}
+
+/* Merges caller-supplied facts into the current state. */
+static uint32_t dep_supply(dep_state *st, const cdisasm_ia64_dependency_state *state)
+{
+    unsigned r;
+    if ((state->gr_known[0] | state->gr_known[1]) && !state->gr_value) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    if ((state->gr_known[0] & 1u) && state->gr_value[0]) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    if (state->sor_known > 1 || (state->sor_known ? state->sor > 96 || (state->sor & 7u) : state->sor))
+        return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    for (r = 1; r < 128; ++r)
+        if ((state->gr_known[r >> 6] >> (r & 63u)) & 1u) {
+            st->gr_value[r] = st->fresh_value[r] = state->gr_value[r];
+            st->gr_valid[r >> 6] |= UINT64_C(1) << (r & 63u);
+            st->fresh_valid[r >> 6] |= UINT64_C(1) << (r & 63u);
         }
-        if (options && options->branch_taken) for (p = 0; p < 3; ++p) {
-            unsigned taken = options->branch_taken[b * 3 + p];
-            const cdisasm_ia64_form *form = NULL;
-            if (taken > CDISASM_IA64_EFFECT_UNKNOWN) return CDISASM_IA64_DEP_BAD_ARGUMENT;
-            for (i = 0; i < bundles[b].logical_count; ++i)
-                if (bundles[b].instruction[i].slot_index == p) form = &cdisasm_ia64_forms()[bundles[b].instruction[i].form_id - 1];
-            if (taken != CDISASM_IA64_EFFECT_UNKNOWN && (!form || !dep_name(form->name, "br")))
-                return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    if (state->sor_known) st->rotating_end = st->fresh_rotating_end = 32u + state->sor;
+    return 0;
+}
+
+struct cdisasm_ia64_dependency_session {
+    dep_state state, saved, marked;
+    dep_node *nodes;
+    size_t *events[2];
+    size_t capacity, event_capacity[2], released;
+    int advice, has_mark;
+};
+
+/* Room for extra more instructions. Nothing observable changes on failure. */
+static int dep_session_reserve(cdisasm_ia64_dependency_session *s, size_t extra)
+{
+    unsigned kind;
+    if (extra > SIZE_MAX - s->state.n) return 0;
+    if (s->state.n + extra > s->capacity) {
+        size_t capacity = s->capacity ? s->capacity : 32, k;
+        dep_node *nodes;
+        while (capacity < s->state.n + extra) {
+            if (capacity > SIZE_MAX / 2) return 0;
+            capacity *= 2;
         }
+        if (capacity > SIZE_MAX / sizeof(*nodes)) return 0;
+        nodes = (dep_node *)realloc(s->nodes, capacity * sizeof(*nodes));
+        if (!nodes) return 0;
+        memset(nodes + s->capacity, 0, (capacity - s->capacity) * sizeof(*nodes));
+        for (k = 0; k < s->state.n; ++k) nodes[k].instruction = &nodes[k].copy;
+        s->nodes = nodes;
+        s->capacity = capacity;
     }
-    if (capacity > SIZE_MAX / sizeof(*nodes)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
-    if (capacity) {
-        nodes = (dep_node *)calloc(capacity, sizeof(*nodes));
-        inflight = (size_t *)malloc(DEP_MAX_PENDING * sizeof(*inflight));
-        events = (size_t *)malloc(capacity * sizeof(*events));
-        if (!nodes || !inflight || !events) {
-            free(nodes); free(inflight); free(events);
-            return CDISASM_IA64_DEP_NO_MEMORY;
+    for (kind = 0; kind < 2u; ++kind)
+        if (s->state.event_count[kind] + extra > s->event_capacity[kind]) {
+            size_t capacity = s->event_capacity[kind] ? s->event_capacity[kind] : 32;
+            size_t *events;
+            while (capacity < s->state.event_count[kind] + extra) {
+                if (capacity > SIZE_MAX / 2) return 0;
+                capacity *= 2;
+            }
+            if (capacity > SIZE_MAX / sizeof(*events)) return 0;
+            events = (size_t *)realloc(s->events[kind], capacity * sizeof(*events));
+            if (!events) return 0;
+            s->events[kind] = events;
+            s->event_capacity[kind] = capacity;
         }
+    return 1;
+}
+
+/* The next bundle is also, or only, reached from somewhere other than the
+ * previous one. What the analysis learned about predicate values and index
+ * registers on the supplied path does not hold on the other one: forget it.
+ * For a path start nothing of the earlier code precedes the bundle at all, so
+ * the group ends and no writer remains in flight. Instruction groups are
+ * dynamic (SDM1 section3.4 p1:39): a join alone is not a boundary, and
+ * requirements of the fall-through path stay open. */
+static void dep_session_enter(cdisasm_ia64_dependency_session *s, uint32_t flags)
+{
+    dep_state *st = &s->state;
+    unsigned p;
+    if (!(flags & (CDISASM_IA64_DEP_APPEND_JOIN | CDISASM_IA64_DEP_APPEND_START))) return;
+    ++st->pending.epoch;
+    st->pending.known = st->pending.value = 1;
+    for (p = 0; p < 64; ++p) {
+        st->pending.disjoint[p] = 0;
+        if (p) st->pending.version[p] = st->pending.epoch;
     }
-    pending = entry;
-    for (b = 0; b < bundle_count; ++b) for (i = 0; i < bundles[b].logical_count; ++i) {
+    st->entry = st->pending;
+    for (p = 0; p < 128; ++p) st->gr_version[p] = 2 * st->n + 1;
+    st->gr_valid[0] = st->fresh_valid[0];
+    st->gr_valid[1] = st->fresh_valid[1];
+    for (p = 1; p < 128; ++p)
+        if ((st->fresh_valid[p >> 6] >> (p & 63u)) & 1u) st->gr_value[p] = st->fresh_value[p];
+    st->rotating_end = st->fresh_rotating_end;
+    if (flags & CDISASM_IA64_DEP_APPEND_START) {
+        if (!st->new_group) {
+            ++st->group;
+            st->new_group = 1;
+        }
+        ++st->stop;
+        st->stop_start = st->n;
+        st->instr_group = SIZE_MAX;
+        st->inflight_count = 0;
+    }
+}
+
+/* Analyzes the records of one validated bundle. Returns zero when memory ran
+ * out; the report then carries NO_MEMORY. */
+static int dep_session_step(cdisasm_ia64_dependency_session *s, const cdisasm_ia64_bundle *bundle,
+                            const uint8_t *branch_taken, cdisasm_ia64_dependency_callback callback, void *user)
+{
+    dep_state *st = &s->state;
+    dep_node *nodes = s->nodes;
+    dep_events events;
+    size_t i;
+    unsigned p;
+    events.list[0] = s->events[0];
+    events.list[1] = s->events[1];
+    st->fresh_valid[0] = st->fresh_valid[1] = 0;
+    st->fresh_rotating_end = 0;
+    for (i = 0; i < bundle->logical_count; ++i) {
         dep_access accesses[DEP_MAX_ACCESS], serial[DEP_MAX_SERIAL];
-        const cdisasm_ia64_instruction *ins = &bundles[b].instruction[i];
-        dep_node *node = &nodes[n];
-        size_t previous;
+        dep_node *node = &nodes[st->n];
+        const cdisasm_ia64_instruction *ins;
+        size_t previous, n = st->n;
         uint64_t contaminated = 0;
-        int taken = options && options->branch_taken && options->branch_taken[b * 3 + ins->slot_index] == CDISASM_IA64_EFFECT_TRUE;
-        if (new_group) {
-            ++out.groups;
-            new_group = 0;
-        }
-        node->instruction = ins;
+        int taken;
+        memset(node, 0, sizeof(*node));
+        node->copy = bundle->instruction[i];
+        node->instruction = ins = &node->copy;
         node->form = &cdisasm_ia64_forms()[ins->form_id - 1];
-        node->location.bundle_index = b;
-        node->location.slot = ins->slot_index;
-        node->group = group;
-        node->stop = stop;
-        dep_classify(node);
-        memcpy(node->predicate_version, node->branch_reader ? pending.version : entry.version,
-               sizeof(node->predicate_version));
-        node->count = dep_accesses(node, &entry, &pending, accesses);
-        for (p = 0; p < ins->operand_count; ++p) {
-            unsigned resource;
-            for (resource = 1; resource <= IA64_DEPENDENCY_RESOURCE_COUNT; ++resource)
-                if (ia64_dependency_indirect_selectors[resource].kind == ins->operand[p].kind) {
-                    node->index_register = (uint8_t)ins->operand[p].value;
-                    node->index_version = gr_version[node->index_register];
-                }
+        taken = (branch_taken && branch_taken[ins->slot_index] == CDISASM_IA64_EFFECT_TRUE) || dep_always_taken(ins, node->form);
+        if (st->new_group) {
+            ++st->out.groups;
+            st->new_group = 0;
         }
+        node->location.bundle_index = st->bundles;
+        node->location.slot = ins->slot_index;
+        node->group = st->group;
+        node->stop = st->stop;
+        dep_classify(node);
+        memcpy(node->predicate_version, node->branch_reader ? st->pending.version : st->entry.version,
+               sizeof(node->predicate_version));
+        {
+            unsigned memory_operands = 0;
+            for (p = 0; p < ins->operand_count; ++p) {
+                unsigned resource, kind = ins->operand[p].kind;
+                for (resource = 1; resource <= IA64_DEPENDENCY_RESOURCE_COUNT; ++resource)
+                    if (ia64_dependency_indirect_selectors[resource].kind == kind) {
+                        node->index_register = (uint8_t)ins->operand[p].value;
+                        node->index_version = st->gr_version[node->index_register];
+                    }
+                if (kind >= CDISASM_IA64_OP_RR && kind <= CDISASM_IA64_OP_DAHR_INDIRECT)
+                    node->index_known = (uint8_t)dep_gr_known(st, (unsigned)ins->operand[p].value, &node->index_value);
+                if (kind == CDISASM_IA64_OP_MEMORY) {
+                    node->memory_known = (uint8_t)(!memory_operands++ &&
+                        dep_gr_known(st, (unsigned)ins->operand[p].value, &node->memory_value));
+                }
+            }
+        }
+        node->count = dep_accesses(node, &st->entry, &st->pending, st->rotating_end, accesses);
         if (node->count) {
             node->access = (dep_access *)malloc(node->count * sizeof(*node->access));
-            if (!node->access) {
-                out.issues |= CDISASM_IA64_DEP_NO_MEMORY;
-                goto done;
-            }
+            if (!node->access) goto no_memory;
             memcpy(node->access, accesses, node->count * sizeof(*accesses));
         }
-        for (previous = stop_start; previous < n; ++previous)
-            contaminated |= dep_compare(&nodes[previous], node, callback, user, &out);
+        events.count[0] = st->event_count[0];
+        events.count[1] = st->event_count[1];
+        for (previous = st->stop_start; previous < n; ++previous)
+            contaminated |= dep_compare(&nodes[previous], node, callback, user, &st->out);
         /* In-flight system resources persist across stops and taken branches
          * until the required serialization has executed. */
-        node->guard = dep_condition(node->branch_reader ? &pending : &entry,
+        node->guard = dep_condition(node->branch_reader ? &st->pending : &st->entry,
                                     node->form->predicated && !node->unpredicatable ? ins->qp : 0);
         node->serial_count = dep_serial_accesses(node, serial);
         if (node->serial_count) {
             node->serial = (dep_access *)malloc(node->serial_count * sizeof(*node->serial));
-            if (!node->serial) {
-                out.issues |= CDISASM_IA64_DEP_NO_MEMORY;
-                goto done;
-            }
+            if (!node->serial) goto no_memory;
             memcpy(node->serial, serial, node->serial_count * sizeof(*serial));
-            for (previous = 0; previous < inflight_count; ++previous)
-                dep_serial_compare(nodes, events, event_count, &nodes[inflight[previous]], node, callback, user, &out);
+            for (previous = 0; previous < st->inflight_count; ++previous)
+                dep_serial_compare(nodes, &events, &nodes[st->inflight[previous]], node, callback, user, &st->out);
         }
         if (dep_name(node->form->name, "srlz.d")) node->serializer = DEP_SERIALIZE_DATA;
         else if (dep_name(node->form->name, "srlz.i") || dep_name(node->form->name, "rfi")) node->serializer = DEP_SERIALIZE_INSTR;
         if (node->serializer && node->guard.enabled != CDISASM_IA64_EFFECT_FALSE) {
+            unsigned kind = node->serializer == DEP_SERIALIZE_INSTR;
             /* Optional layout advice: srlz cannot serialize a writer of its
              * own group (SDM2 sections3.2.1/3.2.2 pp2:18-19). Not a violation
              * by itself and not counted; a boundary before srlz resolves it. */
-            if (advice && callback && !dep_name(node->form->name, "rfi"))
-                for (previous = 0; previous < inflight_count; ++previous) {
-                    const dep_node *writer = &nodes[inflight[previous]];
+            if (s->advice && callback && !dep_name(node->form->name, "rfi"))
+                for (previous = 0; previous < st->inflight_count; ++previous) {
+                    const dep_node *writer = &nodes[st->inflight[previous]];
                     cdisasm_ia64_dependency d;
                     size_t k;
-                    if (writer->group != group) continue;
+                    if (writer->group != st->group) continue;
                     for (k = 0; k < writer->serial_count; ++k) if (writer->serial[k].mode == DEP_SIDE_FIRST) break;
                     if (k == writer->serial_count) continue;
                     memset(&d, 0, sizeof(d));
@@ -1168,67 +1420,279 @@ uint32_t CDISASM_CALL cdisasm_ia64_analyze_dependencies(const cdisasm_ia64_bundl
                     d.remedy = CDISASM_IA64_DEP_REMEDY_GROUP;
                     callback(&d, user);
                 }
-            events[event_count++] = n;
+            s->events[kind][st->event_count[kind]++] = n;
             if (node->guard.enabled == CDISASM_IA64_EFFECT_TRUE) {
                 size_t kept = 0;
                 /* An executed srlz.d completes every earlier-group writer
                  * that has only data requirements. Instruction serialization
                  * completes earlier-group writers once its group has ended. */
                 if (node->serializer == DEP_SERIALIZE_DATA) {
-                    for (previous = 0; previous < inflight_count; ++previous)
-                        if (nodes[inflight[previous]].group >= group || nodes[inflight[previous]].serial_instr)
-                            inflight[kept++] = inflight[previous];
-                    inflight_count = kept;
-                } else instr_group = group;
+                    for (previous = 0; previous < st->inflight_count; ++previous)
+                        if (nodes[st->inflight[previous]].group >= st->group || nodes[st->inflight[previous]].serial_instr)
+                            st->inflight[kept++] = st->inflight[previous];
+                    st->inflight_count = kept;
+                } else st->instr_group = st->group;
             }
         }
         if (node->serial_first) {
             /* Bounded history: the oldest in-flight writer is forgotten first. */
-            if (inflight_count == DEP_MAX_PENDING) {
-                memmove(inflight, inflight + 1, (DEP_MAX_PENDING - 1u) * sizeof(*inflight));
-                --inflight_count;
+            if (st->inflight_count == DEP_MAX_PENDING) {
+                memmove(st->inflight, st->inflight + 1, (DEP_MAX_PENDING - 1u) * sizeof(*st->inflight));
+                --st->inflight_count;
             }
-            inflight[inflight_count++] = n;
+            st->inflight[st->inflight_count++] = n;
         }
-        dep_predicate_effect(node, &entry, &pending, contaminated);
-        /* Capture each index before writes of that instruction. Any possibly
-         * enabled write invalidates identity, even an already-invalid same-
-         * group RAW. Frame and bank changes may rename logical GRs. */
-        for (previous = 0; previous < node->count; ++previous) {
-            const dep_access *access = &node->access[previous];
-            if (access->mode != DEP_WRITE) continue;
-            if (access->resource == IA64_DEP_RESOURCE_GR) gr_version[access->index] = n + 1;
-            if (access->resource == IA64_DEP_RESOURCE_CFM)
-                for (p = 32; p < 128; ++p) gr_version[p] = n + 1;
-            if (access->resource == IA64_DEP_RESOURCE_PSR_BN)
-                for (p = 16; p < 32; ++p) gr_version[p] = n + 1;
+        dep_predicate_effect(node, &st->entry, &st->pending, contaminated);
+        {
+            /* An executed movl, or adds/addl from a known source, leaves a
+             * known value in its target (SDM3 add p3:14, mov imm p3:179, movl p3:187). */
+            const char *format = node->form->format;
+            uint64_t learned = 0, source;
+            int learn = 0, frame = 0;
+            if (node->guard.enabled == CDISASM_IA64_EFFECT_TRUE && !node->unpredicatable && ins->operand_count >= 2 &&
+                ins->operand[0].kind == CDISASM_IA64_OP_GR && ins->operand[1].kind == CDISASM_IA64_OP_IMMEDIATE) {
+                if (!strcmp(format, "X2") && dep_name(node->form->name, "movl")) {
+                    learn = 1;
+                    learned = ins->operand[1].value;
+                } else if (ins->operand_count == 3 && ins->operand[2].kind == CDISASM_IA64_OP_GR &&
+                           ((!strcmp(format, "A4") && dep_name(node->form->name, "adds")) ||
+                            (!strcmp(format, "A5") && dep_name(node->form->name, "addl"))) &&
+                           dep_gr_known(st, (unsigned)ins->operand[2].value, &source)) {
+                    learn = 1;
+                    learned = source + ins->operand[1].value;
+                }
+            }
+            /* Capture each index before writes of that instruction. Any possibly
+             * enabled write invalidates identity, even an already-invalid same-
+             * group RAW. Frame and bank changes may rename logical GRs. Versions
+             * are even here and odd at a join (dep_session_enter). */
+            for (previous = 0; previous < node->count; ++previous) {
+                const dep_access *access = &node->access[previous];
+                if (access->mode != DEP_WRITE) continue;
+                if (access->resource == IA64_DEP_RESOURCE_GR) {
+                    st->gr_version[access->index] = 2 * (n + 1);
+                    st->gr_valid[access->index >> 6] &= ~(UINT64_C(1) << (access->index & 63u));
+                }
+                if (access->resource == IA64_DEP_RESOURCE_CFM) {
+                    for (p = 32; p < 128; ++p) st->gr_version[p] = 2 * (n + 1);
+                    st->gr_valid[0] &= UINT64_C(0xffffffff);
+                    st->gr_valid[1] = 0;
+                    frame = 1;
+                }
+                if (access->resource == IA64_DEP_RESOURCE_PSR_BN) {
+                    for (p = 16; p < 32; ++p) st->gr_version[p] = 2 * (n + 1);
+                    st->gr_valid[0] &= ~UINT64_C(0xffff0000);
+                }
+            }
+            if (learn && ins->operand[0].value) {
+                unsigned target = (unsigned)ins->operand[0].value;
+                st->gr_value[target] = learned;
+                st->gr_valid[target >> 6] |= UINT64_C(1) << (target & 63u);
+            }
+            /* CFM.sor: alloc sets it from its encoded rotating size (SDM3
+             * alloc p3:17); modulo-scheduled branches and clrrrb change only
+             * the rename bases (pp3:22-24,37); any other CFM writer may
+             * install a frame this path does not show. */
+            if (node->alloc && ins->operand_count >= 6) st->rotating_end = 32u + (unsigned)ins->operand[5].value;
+            else if (frame && !node->loop && !dep_name(node->form->name, "clrrrb")) st->rotating_end = 0;
         }
-        ++n;
-        ++out.instructions;
+        ++st->n;
+        ++st->out.instructions;
         /* All instructions can interact with as-yet-unimplemented implicit
          * system resources. Do not equate no modeled reports with DV freedom. */
-        ++out.unsupported;
-        out.issues |= CDISASM_IA64_DEP_INCOMPLETE;
+        ++st->out.unsupported;
+        st->out.issues |= CDISASM_IA64_DEP_INCOMPLETE;
         if (ins->stop_after || taken) {
-            if (instr_group == group) {
+            if (st->instr_group == st->group) {
                 size_t kept = 0;
-                for (previous = 0; previous < inflight_count; ++previous)
-                    if (nodes[inflight[previous]].group >= group) inflight[kept++] = inflight[previous];
-                inflight_count = kept;
+                for (previous = 0; previous < st->inflight_count; ++previous)
+                    if (nodes[st->inflight[previous]].group >= st->group) st->inflight[kept++] = st->inflight[previous];
+                st->inflight_count = kept;
             }
-            instr_group = SIZE_MAX;
-            ++group;
-            new_group = 1;
-            entry = pending;
-            if (ins->stop_after) { ++stop; stop_start = n; }
+            st->instr_group = SIZE_MAX;
+            ++st->group;
+            st->new_group = 1;
+            st->entry = st->pending;
+            if (ins->stop_after) { ++st->stop; st->stop_start = st->n; }
             if (taken) break; /* remaining slots are unreachable on this path */
         }
+        continue;
+no_memory:
+        /* The node being built is not counted in n. */
+        free(node->access);
+        free(node->serial);
+        memset(node, 0, sizeof(*node));
+        st->out.issues |= CDISASM_IA64_DEP_NO_MEMORY;
+        return 0;
     }
-done:
-    for (b = 0; b < n; ++b) { free(nodes[b].access); free(nodes[b].serial); }
-    free(nodes);
-    free(inflight);
-    free(events);
+    ++st->bundles;
+    return 1;
+}
+
+static void dep_session_free(cdisasm_ia64_dependency_session *s)
+{
+    size_t k;
+    if (!s) return;
+    for (k = 0; k < s->state.n; ++k) { free(s->nodes[k].access); free(s->nodes[k].serial); }
+    free(s->nodes);
+    free(s->events[0]);
+    free(s->events[1]);
+    free(s);
+}
+
+static cdisasm_ia64_dependency_session *dep_session_new(const dep_predicates *entry, int advice)
+{
+    cdisasm_ia64_dependency_session *s = (cdisasm_ia64_dependency_session *)calloc(1, sizeof(*s));
+    if (!s) return NULL;
+    s->state.entry = s->state.pending = *entry;
+    s->state.instr_group = SIZE_MAX;
+    s->state.new_group = 1;
+    s->advice = advice;
+    return s;
+}
+
+uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_create(const cdisasm_ia64_dependency_options *options,
+                                                            cdisasm_ia64_dependency_session **session)
+{
+    dep_predicates entry;
+    if (!session) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    *session = NULL;
+    if (options && ((options->flags & ~CDISASM_IA64_DEP_OPTION_SERIALIZER_ADVICE) || options->branch_taken || options->bundle_entry))
+        return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    if (dep_entry_state(options, &entry)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    *session = dep_session_new(&entry, options && (options->flags & CDISASM_IA64_DEP_OPTION_SERIALIZER_ADVICE));
+    if (!*session) return CDISASM_IA64_DEP_NO_MEMORY;
+    if (options && options->state && dep_supply(&(*session)->state, options->state)) {
+        dep_session_free(*session);
+        *session = NULL;
+        return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    }
+    return 0;
+}
+
+uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_supply(cdisasm_ia64_dependency_session *session,
+                                                            const cdisasm_ia64_dependency_state *state)
+{
+    dep_state checked;
+    if (!session || !state || (session->state.out.issues & CDISASM_IA64_DEP_NO_MEMORY)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    /* Validate before changing anything. */
+    checked = session->state;
+    if (dep_supply(&checked, state)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    session->state = checked;
+    return 0;
+}
+
+void CDISASM_CALL cdisasm_ia64_dependency_session_destroy(cdisasm_ia64_dependency_session *session)
+{
+    dep_session_free(session);
+}
+
+uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_append(cdisasm_ia64_dependency_session *session,
+                                                            const cdisasm_ia64_bundle *bundle, const uint8_t *branch_taken,
+                                                            uint32_t flags, cdisasm_ia64_dependency_callback callback, void *user,
+                                                            cdisasm_ia64_dependency_report *report)
+{
+    const uint32_t entry = flags & (CDISASM_IA64_DEP_APPEND_JOIN | CDISASM_IA64_DEP_APPEND_START);
+    uint32_t status;
+    size_t k;
+    if (!session || !bundle || entry == (CDISASM_IA64_DEP_APPEND_JOIN | CDISASM_IA64_DEP_APPEND_START) ||
+        (flags & ~(CDISASM_IA64_DEP_APPEND_JOIN | CDISASM_IA64_DEP_APPEND_START | CDISASM_IA64_DEP_APPEND_PROBE)))
+        return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    if (session->state.out.issues & CDISASM_IA64_DEP_NO_MEMORY) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    status = dep_validate_bundle(bundle, branch_taken);
+    if (status) return status;
+    if (!dep_session_reserve(session, 3)) return CDISASM_IA64_DEP_NO_MEMORY;
+    if (flags & CDISASM_IA64_DEP_APPEND_PROBE) session->saved = session->state;
+    dep_session_enter(session, entry);
+    dep_session_step(session, bundle, branch_taken, callback, user);
+    status = session->state.out.issues;
+    if (report) *report = session->state.out;
+    if (flags & CDISASM_IA64_DEP_APPEND_PROBE) {
+        for (k = session->saved.n; k < session->state.n; ++k) {
+            free(session->nodes[k].access);
+            free(session->nodes[k].serial);
+            memset(&session->nodes[k], 0, sizeof(session->nodes[k]));
+        }
+        session->state = session->saved;
+    } else if (!(status & CDISASM_IA64_DEP_NO_MEMORY)) {
+        /* Group-boundary accesses are compared only within the current stop
+         * interval (of the mark too, when one is set); older ones are no
+         * longer needed. */
+        size_t limit = session->state.stop_start;
+        if (session->has_mark && session->marked.stop_start < limit) limit = session->marked.stop_start;
+        for (k = session->released; k < limit; ++k) {
+            free(session->nodes[k].access);
+            session->nodes[k].access = NULL;
+        }
+        if (limit > session->released) session->released = limit;
+    }
+    return status;
+}
+
+uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_mark(cdisasm_ia64_dependency_session *session)
+{
+    if (!session || (session->state.out.issues & CDISASM_IA64_DEP_NO_MEMORY)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    session->marked = session->state;
+    session->has_mark = 1;
+    return 0;
+}
+
+uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_rollback(cdisasm_ia64_dependency_session *session)
+{
+    size_t k;
+    if (!session || !session->has_mark) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    for (k = session->marked.n; k < session->state.n; ++k) {
+        free(session->nodes[k].access);
+        free(session->nodes[k].serial);
+        memset(&session->nodes[k], 0, sizeof(session->nodes[k]));
+    }
+    session->state = session->marked;
+    return 0;
+}
+
+uint32_t CDISASM_CALL cdisasm_ia64_analyze_dependencies(const cdisasm_ia64_bundle *bundles, size_t bundle_count,
+                                                       const cdisasm_ia64_dependency_options *options,
+                                                       cdisasm_ia64_dependency_callback callback, void *user,
+                                                       cdisasm_ia64_dependency_report *report)
+{
+    cdisasm_ia64_dependency_report out = {0, 0, 0, 0, 0, 0};
+    cdisasm_ia64_dependency_session *session;
+    dep_predicates entry;
+    size_t b, capacity = 0;
+    if (options && (options->flags & ~CDISASM_IA64_DEP_OPTION_SERIALIZER_ADVICE)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    if (!report || (bundle_count && !bundles) || bundle_count > SIZE_MAX / 3) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    if (dep_entry_state(options, &entry)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    if (options && options->state) {
+        dep_state checked;
+        memset(&checked, 0, sizeof(checked));
+        if (dep_supply(&checked, options->state)) return CDISASM_IA64_DEP_BAD_ARGUMENT;
+    }
+    /* Validate the entire input before callbacks or report writes. Analysis
+     * accepts ordered projections of decoded bundles, without re-decoding bytes. */
+    for (b = 0; b < bundle_count; ++b) {
+        uint32_t status = dep_validate_bundle(&bundles[b], options && options->branch_taken ? options->branch_taken + b * 3 : NULL);
+        if (status) return status;
+        if (options && options->bundle_entry && options->bundle_entry[b] > CDISASM_IA64_DEP_APPEND_START)
+            return CDISASM_IA64_DEP_BAD_ARGUMENT;
+        capacity += bundles[b].logical_count;
+    }
+    if (!capacity) {
+        *report = out;
+        return 0;
+    }
+    session = dep_session_new(&entry, options && (options->flags & CDISASM_IA64_DEP_OPTION_SERIALIZER_ADVICE));
+    if (!session || !dep_session_reserve(session, capacity)) {
+        dep_session_free(session);
+        return CDISASM_IA64_DEP_NO_MEMORY;
+    }
+    if (options && options->state) dep_supply(&session->state, options->state);
+    for (b = 0; b < bundle_count; ++b) {
+        if (options && options->bundle_entry) dep_session_enter(session, options->bundle_entry[b]);
+        if (!dep_session_step(session, &bundles[b], options && options->branch_taken ? options->branch_taken + b * 3 : NULL,
+                              callback, user)) break;
+    }
+    out = session->state.out;
+    dep_session_free(session);
     *report = out;
     return out.issues;
 }

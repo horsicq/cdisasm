@@ -254,29 +254,44 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
  * PSR immediate masks, low/high FR selection, banked GR accesses, independent
  * IIB/LRR instances and implicit IRR writes. DATA/INSTR rows are evaluated as
  * serialization requirements (see below), never as stop requirements; of the
- * SC rows only InService WAW and CR[TPR] Rule17 are resolved; GPTA is
- * unresolved. DBR/IBR/PKR/
+ * SC rows InService WAW, CR[TPR] Rule17, CR[EOI] WAW, CR[LID] RAW and PMC#
+ * RAW are resolved. CR[GPTA] cannot be resolved: no primary document assigns
+ * its register number (SDM2 Table3-3 pp2:29-30 lists CR9-15 as reserved), so
+ * its two rows never match. DBR/IBR/PKR/
  * PMC/PMD/RR group rows use Rules3/6: r0 selects entry zero, identical unchanged
- * index GRs prove overlap, and other index equality remains possible. GR writes
+ * index GRs prove overlap, known index values (see
+ * cdisasm_ia64_dependency_state) prove overlap or its absence, and other
+ * index equality remains possible. GR writes
  * and frame/bank remapping invalidate identity proofs. Translation group rows
  * (DTC/DTR/ITC/ITR and their LIMIT resources) and InService RAW are evaluated.
  * CFM uses all six compiled rows with Rule2 rotation restrictions and separate
- * unconditional-PR/source guards. GR rotation remains possible without sor.
- * DAHR RAW uses selected indices (r0 proves zero; other values are unknown);
+ * unconditional-PR/source guards. GR rotation remains possible without sor;
+ * a known CFM.sor (supplied, or set by an alloc on the path) decides it.
+ * DAHR RAW uses selected indices (r0 proves zero, a known index value selects
+ * one register, other values are unknown);
  * its literal WAW row has no Rule1 and applies to all eight indices, even
  * for differing M50 targets (SDM-U pp265,269,277). Per-index dynamic RAW
  * overlap remains possible. RSE Rule14 uses positively identified hidden
- * RNATBitIndex/ndirty/BspLoad/BOF/CFLE/StoreReg/LoadReg components for
- * mov-to-BSPSTORE/loadrs/flushrs/calls/returns/cover/rfi (SDM2 section6.5-6.9
- * pp2:142-146) and for the mandatory RSE stores of an alloc with a nonzero
- * frame size (SDM3 pp3:16-17,287). These are positive effects only. Component witnesses are merged
- * into one RSE report per pair/kind. Missing membership is unresolved, not
- * proof of disjointness. Other RSE/indirect effects remain incomplete.
+ * RNATBitIndex/ndirty/BspLoad/BOF/CFLE/StoreReg/LoadReg components for every
+ * member of the rse-readers and rse-writers classes: mov-to-BSPSTORE, loadrs,
+ * flushrs, calls, returns, cover, rfi (SDM2 section6.5-6.9 pp2:142-146),
+ * mov-from-BSP/BSPSTORE and RNAT moves (SDM2 Table6-1 pp2:135-136, section6.5.3
+ * pp2:140-141), br.ia (SDM3 p3:26) and an alloc with a nonzero frame size
+ * (SDM3 pp3:16-17,287). Component witnesses are merged into one RSE report
+ * per pair/kind. Two members that share no component are not reported.
+ * What an implementation does beyond these descriptions is implementation
+ * specific by Rule14 itself (SDM3 p3:388) and is not modeled.
  * A predicated short br.cond/br.call/br.ret is taken exactly when its
  * qualifier is one, and a taken short branch ends its group: its predicated
  * writes never pair with later members of the same group, whatever branch
  * outcome is supplied (SDM1 section3.4 p1:40; SDM3 section5.3.1 p3:374).
- * brl and the loop branches keep their accesses.
+ * With qualifier p0 (PR0 is always one, SDM1 section3.1.4 p1:26) such a
+ * branch is always taken: it ends its group and the remaining slots of its
+ * bundle are not on the path, without a supplied outcome; supplying
+ * EFFECT_FALSE for it is a bad argument. br.ia is taken unconditionally
+ * (SDM3 br p3:21) and is treated the same way. brl, rfi and the loop
+ * branches keep their accesses and end a group only through a stop or a
+ * supplied outcome.
  * Serialization (SDM2 section3.2 pp2:17-19; SDM3 Table5-1 pp3:373-374): every
  * DATA and INSTR row of Tables5-2/5-3 is tracked along the supplied path,
  * across stops and taken branches. A writer stays in flight until an executed
@@ -286,15 +301,27 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
  * unchanged qualifier of the writer or reader; a correctly placed srlz with
  * any other unresolved qualifier makes the report possible. Unmet requirements are
  * reported with semantics DATA, INSTR or SPECIAL and are included in the
- * definite/possible totals. SPECIAL reports are the two resolved special
- * cases, both needing data serialization: IVR read -> IVR read/EOI write and
- * EOI write -> IVR read (SDM2 sections5.8.3.2/5.8.3.4 pp2:123-124), and a TPR
+ * definite/possible totals. SPECIAL reports are the resolved special cases,
+ * all needing data serialization: IVR read -> IVR read/EOI write and
+ * EOI write -> IVR read (SDM2 sections5.8.3.2/5.8.3.4 pp2:123-124); a TPR
  * write before ssm sets PSR.i/pp/up (definite) or before mov psr.l (possible)
- * (Rule17; SDM2 section5.8.3.3). PKR Rule4 reads at a possibly different
- * index and RR Rule6 region matches are possible, not definite. CPUID, CR[EOI],
- * CR[IVR], CR[LID] and PMC#->PMD special cases, interruptions as serializing
- * events and memory-ordering rules are not evaluated. At most 256 in-flight
- * writers are remembered; the oldest is forgotten first.
+ * (Rule17; SDM2 section5.8.3.3); a CR[LID] write before a CR[LID] read
+ * (definite; SDM2 section3.3.3 p2:29); a PMC write before a PMD read
+ * (possible: which PMD an update affects is not known statically; SDM2
+ * section7.2.1 p2:158); and an EOI write before another EOI write (possible,
+ * as InService WAW and as CR[EOI] WAW: section5.8.3.4 requires serialization
+ * before "a given point" and does not name a second EOI as one). PKR Rule4
+ * reads at a possibly different index and RR Rule6 region matches are
+ * possible; with known index values they are definite or absent. Not
+ * evaluated: CPUID (implementation specific),
+ * CR[GPTA] (no register number), CR[LID] WAW (several in-flight writers are allowed, SDM2
+ * section3.2.3 p2:19), the CR[EOI] RAW, CR[IVR] RAW and CR[IVR] WAW rows
+ * (the tables give them no second instruction class), interruptions as
+ * serializing events and memory-ordering rules. At most 256 in-flight
+ * writers are remembered; the oldest is forgotten first. For one pair, at
+ * most the 256 newest srlz.d and the 256 newest srlz.i/rfi are examined;
+ * when older ones exist and none of those examined discharges the
+ * requirement, the report is possible.
  * EVERY nonempty report carries INCOMPLETE and counts
  * each analyzed instruction in unsupported. No report certifies DV freedom.
  * Resource IDs identify rows of the independently transcribed SDM3 Chapter5
@@ -323,6 +350,11 @@ CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_apply_frame(const cdisasm_ia64_in
 #define CDISASM_IA64_DEP_REMEDY_GROUP 1u
 #define CDISASM_IA64_DEP_REMEDY_SERIALIZE 2u
 #define CDISASM_IA64_DEP_OPTION_SERIALIZER_ADVICE 1u
+/* How a bundle is entered (options.bundle_entry values, session_append flags)
+ * and the probe flag of cdisasm_ia64_dependency_session_append. */
+#define CDISASM_IA64_DEP_APPEND_JOIN 1u
+#define CDISASM_IA64_DEP_APPEND_START 2u
+#define CDISASM_IA64_DEP_APPEND_PROBE 4u
 #define CDISASM_IA64_DEP_BAD_ARGUMENT 1u
 #define CDISASM_IA64_DEP_BAD_INSTRUCTION 2u
 #define CDISASM_IA64_DEP_NO_MEMORY 4u
@@ -338,6 +370,30 @@ typedef struct cdisasm_ia64_dependency {
     uint8_t kind, confidence, semantics, source_update, remedy;
 } cdisasm_ia64_dependency;
 typedef void (CDISASM_CALL *cdisasm_ia64_dependency_callback)(const cdisasm_ia64_dependency *dependency, void *user);
+/* Facts about the machine state that the caller knows to hold at one point
+ * of the path: at entry (options.state) or before the next appended bundle
+ * (cdisasm_ia64_dependency_session_supply). They only sharpen reports that
+ * would otherwise be "possible"; nothing is required.
+ * - gr_known/gr_value: bit r of gr_known[r / 64] says gr_value[r] is the
+ *   value of GR r. gr_value has 128 entries and may be NULL when no bit is
+ *   set; an entry for r0 must be zero. A value selects the indirect register
+ *   (DBR/IBR/PKR/PMC/PMD bits7:0, RR bits63:61, DAHR bits7:0), the region of
+ *   a memory operand for RR, and the UNAT bit (address bits8:3) of
+ *   st8.spill/ld8.fill. Two accesses with known, different selections do not
+ *   depend on each other; with equal selections the overlap is proved.
+ * - sor_known/sor: CFM.sor as a register count (0, 8, ..., 96). With it,
+ *   Rule2 is exact for a stacked GR: r32..r(31+sor) rotate, the others do not.
+ * A fact stops being used when the path invalidates it: a GR value when the
+ * register may be written or renamed (frame change for r32-r127, bank switch
+ * for r16-r31), CFM.sor at any CFM writer other than alloc (which sets it
+ * from its own encoding), clrrrb and the modulo-scheduled branches;
+ * everything at a JOIN or START. The analyzer also derives GR values itself
+ * from an executed movl and from adds/addl whose source is r0 or known. */
+typedef struct cdisasm_ia64_dependency_state {
+    uint64_t gr_known[2];
+    const uint64_t *gr_value;
+    uint8_t sor_known, sor;
+} cdisasm_ia64_dependency_state;
 typedef struct cdisasm_ia64_dependency_options {
     /* Optional bundle_count*3 array: EFFECT_FALSE/TRUE/UNKNOWN. Entries for
      * non-branches, brl and MLX continuation slots must be UNKNOWN. A taken short branch
@@ -356,6 +412,16 @@ typedef struct cdisasm_ia64_dependency_options {
     const uint64_t *predicate_disjoint;
     /* CDISASM_IA64_DEP_OPTION_* bits; any other bit is a bad argument. */
     uint32_t flags;
+    /* Optional bundle_count array saying how each bundle is entered: 0 when
+     * it simply follows the previous bundle, CDISASM_IA64_DEP_APPEND_JOIN
+     * when it is also reached from elsewhere (a branch target, a label), or
+     * CDISASM_IA64_DEP_APPEND_START when it is not reached from the previous
+     * bundle at all (listing order after an unconditional transfer). See
+     * cdisasm_ia64_dependency_session_append. NULL means all zero. */
+    const uint8_t *bundle_entry;
+    /* Optional machine-state facts at entry; NULL means none. A malformed
+     * state is a bad argument. */
+    const cdisasm_ia64_dependency_state *state;
 } cdisasm_ia64_dependency_options;
 typedef struct cdisasm_ia64_dependency_report {
     uint32_t issues;
@@ -370,24 +436,70 @@ CDISASM_API const char *CDISASM_CALL cdisasm_ia64_dependency_resource_name(uint3
  * definitely when both accesses use the same unchanged index GR.
  * Ordinary hazards are checked within groups; the PR63 WAR rule requires an
  * actual stop even across taken branches. DATA/INSTR serialization and the
- * two resolved special cases are checked along the whole path, within and
- * across groups; a pair can be reported once per semantics. Empty input is
+ * resolved special cases are checked along the whole path, within and
+ * across groups (the resolved special cases are listed above); a pair can be
+ * reported once per semantics. Empty input is
  * valid. Ordered projections (logical_count 1..3) of decoded bundle records
  * are accepted; instruction stop_after is authoritative and bytes/template are
  * not re-decoded. resource_index is the architectural register number for GR,
  * FR, PR and BR, the architectural index for AR[K]/ignored ARs and CR[IIB]/
  * CR[IRR]/CR[LRR] instances, zero for singleton resources (including RSE;
  * its private component indices are not exposed),
- * and UINT32_MAX for UNAT when its dynamic bit index is unavailable. For
- * DBR/IBR/PKR/PMC/PMD/RR, resource_index is zero when either access selects r0
- * and otherwise UINT32_MAX. It is never the encoded index GR number. No
- * nonzero GR values are inferred or supplied by this API.
+ * and UINT32_MAX for UNAT when its dynamic bit index is unavailable (the bit
+ * number when a st8.spill/ld8.fill address is known). For
+ * DBR/IBR/PKR/PMC/PMD/RR, resource_index is the selected register (for RR the
+ * region) when either access selects through r0 or through a GR of known
+ * value, and otherwise UINT32_MAX. It is never the encoded index GR number.
+ * GR values are known only as described at cdisasm_ia64_dependency_state.
  * Structural argument failures leave report unchanged. Callback/user
  * may be NULL; callback cannot cancel the scan. */
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_analyze_dependencies(const cdisasm_ia64_bundle *bundles, size_t bundle_count,
                                                                  const cdisasm_ia64_dependency_options *options,
                                                                  cdisasm_ia64_dependency_callback callback, void *user,
                                                                  cdisasm_ia64_dependency_report *report);
+
+/* Incremental form of cdisasm_ia64_analyze_dependencies: the same analysis,
+ * one bundle per call, at a cost that does not grow with the length of the
+ * path already supplied. create accepts the entry predicates and flags of
+ * options (branch_taken and bundle_entry must be NULL) and returns zero,
+ * BAD_ARGUMENT or NO_MEMORY; *session is NULL on failure.
+ * append analyzes one more bundle of the path. branch_taken is NULL or three
+ * EFFECT_* values for its slots, as in options.branch_taken. Reported
+ * locations use the running bundle index, starting at zero. report, when not
+ * NULL, receives the totals of the whole session so far. flags:
+ * - APPEND_JOIN: the bundle is also reached from elsewhere. Predicate values,
+ *   predicate relations and index-register identities learned so far are
+ *   forgotten, so every proof resting on them becomes "possible". The group
+ *   is not ended (groups are dynamic, SDM1 section3.4 p1:39) and writers that
+ *   still need serialization stay in flight for the fall-through path.
+ * - APPEND_START: the bundle is not reached from the previous one. As JOIN,
+ *   and in addition the group ends and no earlier writer remains in flight.
+ * - APPEND_PROBE: analyze and report, then leave the session exactly as it
+ *   was; a later append sees no trace of the probed bundle.
+ * JOIN and START together, an unknown flag or an invalid bundle change
+ * nothing and return BAD_ARGUMENT/BAD_INSTRUCTION. After NO_MEMORY the
+ * session can only be rolled back or destroyed. The bundle is copied; it
+ * need not outlive the call. destroy accepts NULL.
+ * mark remembers the current position (a later mark replaces it); rollback
+ * returns to it, as if the bundles appended since had never been supplied,
+ * and keeps the mark. rollback without a mark is a bad argument. This lets a
+ * caller replace its most recent bundles, for example after adding a stop.
+ * supply adds facts (see cdisasm_ia64_dependency_state) that hold before the
+ * next appended bundle, for example after a join; it is part of the state
+ * that mark, rollback and a probe save and restore. A malformed state
+ * changes nothing and is a bad argument. */
+typedef struct cdisasm_ia64_dependency_session cdisasm_ia64_dependency_session;
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_create(const cdisasm_ia64_dependency_options *options,
+                                                                      cdisasm_ia64_dependency_session **session);
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_append(cdisasm_ia64_dependency_session *session,
+                                                                      const cdisasm_ia64_bundle *bundle, const uint8_t *branch_taken,
+                                                                      uint32_t flags, cdisasm_ia64_dependency_callback callback, void *user,
+                                                                      cdisasm_ia64_dependency_report *report);
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_supply(cdisasm_ia64_dependency_session *session,
+                                                                      const cdisasm_ia64_dependency_state *state);
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_mark(cdisasm_ia64_dependency_session *session);
+CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_dependency_session_rollback(cdisasm_ia64_dependency_session *session);
+CDISASM_API void CDISASM_CALL cdisasm_ia64_dependency_session_destroy(cdisasm_ia64_dependency_session *session);
 
 CDISASM_API uint32_t CDISASM_CALL cdisasm_ia64_profile_count(void);
 CDISASM_API const cdisasm_ia64_profile *CDISASM_CALL cdisasm_ia64_profiles(void);

@@ -54,20 +54,30 @@ DBR/IBR/PKR/PMC/PMD/RR group dependencies distinguish proved index overlap
 from possible overlap; translation group resources and InService RAW are
 also evaluated. All six CFM rows preserve rotating-operand and predicate
 exceptions. DAHR RAW uses selected indices; its literal WAW row requires
-boundaries even for differing direct targets. A bounded RSE Rule14 model checks
+boundaries even for differing direct targets. The RSE Rule14 model checks
 shared hidden RNATBitIndex/ndirty/BspLoad/BOF/CFLE/StoreReg/LoadReg components
-for BSPSTORE writes, loadrs, flushrs, calls, returns, cover, rfi and the
-mandatory RSE stores of a growing alloc. Full RSE/frame effects remain
-incomplete. Serialization is checked along the supplied path, within and
-across groups: 48 of the 57 literal nongroup rows (41 DATA, five INSTR and the
-InService WAW and CR[TPR] Rule17 special cases) are evaluated against srlz.d,
-srlz.i and rfi placement, including predicated serializers. A stop never
-serializes. Each report carries its table semantics and a remedy (a group
+for every member of the RSE reader and writer classes: BSPSTORE writes,
+BSP/BSPSTORE/RNAT moves, loadrs, flushrs, calls, returns, cover, rfi, br.ia and
+a growing alloc. What an implementation does beyond the manual's descriptions
+is implementation specific and not modeled. Known GR values and CFM.sor,
+supplied by the caller or derived from movl/adds/addl and alloc on the path,
+prove or exclude indirect-index, region, UNAT-bit and rotating-register
+overlaps that are otherwise reported as possible. Serialization is checked along the supplied path, within and
+across groups: 51 of the 57 literal nongroup rows (41 DATA, five INSTR and the
+InService WAW, CR[TPR] Rule17, CR[EOI] WAW, CR[LID] RAW and PMC-to-PMD special
+cases) are evaluated against srlz.d, srlz.i and rfi placement, including
+predicated serializers. A stop never serializes. Each report carries its table semantics and a remedy (a group
 boundary or a serialization); an option adds uncounted advice for a srlz that
-shares its writer's group. The CR[GPTA] row, CPUID, the CR[EOI]/CR[IVR]/CR[LID]
-special cases and PMC-to-PMD remain unevaluated. A predicated short
-br.cond/br.call/br.ret is taken whenever its own writes occur, so those writes
-never pair with later instructions of the same group. Compiled classes preserve the literal tables with separately
+shares its writer's group. The CR[GPTA] rows (no primary document gives the
+register number), CPUID, CR[LID] WAW and the three
+CR[EOI]/CR[IVR] rows without a second instruction class remain unevaluated.
+A predicated short br.cond/br.call/br.ret is taken whenever its own writes
+occur, so those writes never pair with later instructions of the same group;
+with p0 it always ends its group. A bundle can be marked as a join (also
+reached from elsewhere: predicate and index-register knowledge is dropped) or
+as a path start (nothing carries over). The same analysis is available one
+bundle at a time through `cdisasm_ia64_dependency_session_*`, with probe,
+mark and rollback, at a cost independent of the path already supplied. Compiled classes preserve the literal tables with separately
 cited instruction-page and resource-row corrections.
 Every nonempty report explicitly returns
 `CDISASM_IA64_DEP_INCOMPLETE`. See `cdisasm_ia64.h` for the supported rules,
@@ -77,8 +87,9 @@ or trailing boundaries, including the stops a written srlz needs; it never
 inserts a serialization instruction and reports an open requirement as a
 warning. Explicit bundles preserve written bytes and expose
 warnings or opt-in errors; this partial checking is not a dependency-free
-certificate. Supplied runtime identities, branch-target paths and the full
-resource/exception matrix still need work.
+certificate. Supplied runtime identities and the full resource/exception
+matrix still need work; branch targets are not followed, the caller marks
+joins.
 
 For CPU profiles, decoding behavior, coverage and known limitations, see
 [architecture coverage](docs/architecture-coverage.md). Additional details are
