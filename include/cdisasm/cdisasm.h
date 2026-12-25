@@ -39,6 +39,87 @@
 #if USE_ARCH_IA64
 #include "cdisasm_ia64.h"
 #endif
+#if USE_ARCH_Z8000
+#include "cdisasm_z8000.h"
+#endif
+#if USE_ARCH_XTENSA
+#include "cdisasm_xtensa.h"
+#endif
+#if USE_ARCH_XCORE
+#include "cdisasm_xcore.h"
+#endif
+#if USE_ARCH_VE
+#include "cdisasm_ve.h"
+#endif
+#if USE_ARCH_VAX
+#include "cdisasm_vax.h"
+#endif
+#if USE_ARCH_V850
+#include "cdisasm_v850.h"
+#endif
+#if USE_ARCH_TRICORE
+#include "cdisasm_tricore.h"
+#endif
+#if USE_ARCH_SPARC
+#include "cdisasm_sparc.h"
+#endif
+#if USE_ARCH_SH
+#include "cdisasm_sh.h"
+#endif
+#if USE_ARCH_RX
+#include "cdisasm_rx.h"
+#endif
+#if USE_ARCH_RL78
+#include "cdisasm_rl78.h"
+#endif
+#if USE_ARCH_PDP11
+#include "cdisasm_pdp11.h"
+#endif
+#if USE_ARCH_NS32K
+#include "cdisasm_ns32k.h"
+#endif
+#if USE_ARCH_MSP430
+#include "cdisasm_msp430.h"
+#endif
+#if USE_ARCH_MCS51
+#include "cdisasm_mcs51.h"
+#endif
+#if USE_ARCH_M32R
+#include "cdisasm_m32r.h"
+#endif
+#if USE_ARCH_LANAI
+#include "cdisasm_lanai.h"
+#endif
+#if USE_ARCH_HPPA
+#include "cdisasm_hppa.h"
+#endif
+#if USE_ARCH_HEXAGON
+#include "cdisasm_hexagon.h"
+#endif
+#if USE_ARCH_H8300
+#include "cdisasm_h8300.h"
+#endif
+#if USE_ARCH_CRIS
+#include "cdisasm_cris.h"
+#endif
+#if USE_ARCH_AVR
+#include "cdisasm_avr.h"
+#endif
+#if USE_ARCH_AMDGPU
+#include "cdisasm_amdgpu.h"
+#endif
+#if USE_ARCH_ALPHA
+#include "cdisasm_alpha.h"
+#endif
+#if USE_ARCH_LOONGARCH
+#include "cdisasm_loongarch.h"
+#endif
+#if USE_ARCH_S390X
+#include "cdisasm_s390x.h"
+#endif
+#if USE_ARCH_RISCV
+#include "cdisasm_riscv.h"
+#endif
 
 #if USE_ARCH_M68K
 #include "cdisasm_m68k.h"

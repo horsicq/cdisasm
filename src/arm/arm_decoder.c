@@ -663,7 +663,7 @@ static cdisasm_status decode_a32_advsimd_structure(uint32_t word, cdisasm_arm_in
                  {7u, CDISASM_ARM_NAME_VLD1, CDISASM_ARM_NAME_VST1, 1u}, {8u, CDISASM_ARM_NAME_VLD2, CDISASM_ARM_NAME_VST2, 2u},
                  {10u, CDISASM_ARM_NAME_VLD1, CDISASM_ARM_NAME_VST1, 2u}};
     uint32_t fixed = word & UINT32_C(0xffb00f00);
-    uint32_t structure_class = word & UINT32_C(0x0ff00000);
+    uint32_t structure_class = word & UINT32_C(0x0fb00000); /* Bit 22 is the register list's high bit. */
     unsigned op = (word >> 8) & 15u;
     unsigned index;
     unsigned rn;
@@ -719,8 +719,8 @@ static cdisasm_status decode_a32_advsimd_structure(uint32_t word, cdisasm_arm_in
         }
         count = forms[index].count;
         element_shift = (word >> 6) & 3u;
-        /* .64 is valid only for a one-register VLD1/VST1 structure. */
-        if (element_shift == 3u && count != 1u) {
+        /* .64 is valid only for VLD1/VST1, of any number of registers. */
+        if (element_shift == 3u && forms[index].load_name != CDISASM_ARM_NAME_VLD1) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
         load_name = forms[index].load_name;

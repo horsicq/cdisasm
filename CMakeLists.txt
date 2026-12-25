@@ -96,6 +96,33 @@ option(USE_ARCH_MOS65XX "Build the MOS 6502/65C02/65C816 decoder" ON)
 option(USE_ARCH_Z80 "Build the Intel 8080/8085, Z80/Z180 and SM83 decoder" ON)
 option(USE_ARCH_M680X "Build the Motorola 6800/6805/6809/68HC11/CPU12 family decoder" ON)
 option(USE_ARCH_IA64 "Build the Intel Itanium IA-64 decoder" ON)
+option(USE_ARCH_Z8000 "Build the Zilog Z8000 (Z8001/Z8002) decoder" ON)
+option(USE_ARCH_XTENSA "Build the Xtensa decoder" ON)
+option(USE_ARCH_XCORE "Build the XCore decoder" ON)
+option(USE_ARCH_VE "Build the NEC SX-Aurora VE decoder" ON)
+option(USE_ARCH_VAX "Build the DEC VAX decoder" ON)
+option(USE_ARCH_V850 "Build the Renesas/NEC V850 (V850/V850E/V850E2/V850E2V3/V850E3V5) decoder" ON)
+option(USE_ARCH_TRICORE "Build the Infineon TriCore decoder" ON)
+option(USE_ARCH_SPARC "Build the SPARC (V8/V9) decoder" ON)
+option(USE_ARCH_SH "Build the SuperH (SH-1..SH-4A, SH-2A, SH-DSP) decoder" ON)
+option(USE_ARCH_RX "Build the Renesas RX (RXv1/RXv2/RXv3) decoder" ON)
+option(USE_ARCH_RL78 "Build the Renesas RL78 (G10/G13/G14) decoder" ON)
+option(USE_ARCH_PDP11 "Build the DEC PDP-11 decoder" ON)
+option(USE_ARCH_NS32K "Build the National Semiconductor NS32000 (NS32032/NS32332/NS32532) decoder" ON)
+option(USE_ARCH_MSP430 "Build the TI MSP430 decoder" ON)
+option(USE_ARCH_MCS51 "Build the Intel MCS-51 (8051/8052) decoder" ON)
+option(USE_ARCH_M32R "Build the Renesas M32R (M32R/M32RX/M32R2) decoder" ON)
+option(USE_ARCH_LANAI "Build the Lanai decoder" ON)
+option(USE_ARCH_HPPA "Build the HP PA-RISC (1.0, 1.1, 2.0, 2.0W) decoder" ON)
+option(USE_ARCH_HEXAGON "Build the Qualcomm Hexagon (QDSP6, HVX) decoder" ON)
+option(USE_ARCH_H8300 "Build the Renesas H8/300 family (H8/300, H8/300H, H8S, H8SX) decoder" ON)
+option(USE_ARCH_CRIS "Build the Axis CRIS (v0-v10, CRISv32) decoder" ON)
+option(USE_ARCH_AVR "Build the Microchip AVR decoder" ON)
+option(USE_ARCH_AMDGPU "Build the AMDGPU (GCN/CDNA/RDNA) decoder" ON)
+option(USE_ARCH_ALPHA "Build the DEC Alpha decoder" ON)
+option(USE_ARCH_LOONGARCH "Build the LoongArch (LA64/LA32) decoder" ON)
+option(USE_ARCH_S390X "Build the IBM z/Architecture (s390x) decoder" ON)
+option(USE_ARCH_RISCV "Build the RISC-V decoder" ON)
 option(USE_DISASM_FORMAT "Build instruction formatting into cdisasm" ON)
 option(USE_EXTRA_OPCODES "Build extended opcode coverage into cdisasm" ON)
 option(USE_MIPS_ALLEGREX_UNVERIFIED "Build opt-in Allegrex source syntax with unknown physical effects" OFF)
@@ -168,6 +195,33 @@ foreach(_cdisasm_boolean IN ITEMS
         USE_ARCH_Z80
         USE_ARCH_M680X
         USE_ARCH_IA64
+        USE_ARCH_Z8000
+        USE_ARCH_XTENSA
+        USE_ARCH_XCORE
+        USE_ARCH_VE
+        USE_ARCH_VAX
+        USE_ARCH_V850
+        USE_ARCH_TRICORE
+        USE_ARCH_SPARC
+        USE_ARCH_SH
+        USE_ARCH_RX
+        USE_ARCH_RL78
+        USE_ARCH_PDP11
+        USE_ARCH_NS32K
+        USE_ARCH_MSP430
+        USE_ARCH_MCS51
+        USE_ARCH_M32R
+        USE_ARCH_LANAI
+        USE_ARCH_HPPA
+        USE_ARCH_HEXAGON
+        USE_ARCH_H8300
+        USE_ARCH_CRIS
+        USE_ARCH_AVR
+        USE_ARCH_AMDGPU
+        USE_ARCH_ALPHA
+        USE_ARCH_LOONGARCH
+        USE_ARCH_S390X
+        USE_ARCH_RISCV
         USE_DISASM_FORMAT
         USE_EXTRA_OPCODES
         USE_MIPS_ALLEGREX_UNVERIFIED
@@ -193,7 +247,34 @@ if(CDISASM_NORMALIZED_USE_DISASM_FORMAT
             OR CDISASM_NORMALIZED_USE_ARCH_MOS65XX
             OR CDISASM_NORMALIZED_USE_ARCH_Z80
             OR CDISASM_NORMALIZED_USE_ARCH_M680X
-            OR CDISASM_NORMALIZED_USE_ARCH_IA64))
+            OR CDISASM_NORMALIZED_USE_ARCH_IA64
+            OR CDISASM_NORMALIZED_USE_ARCH_RISCV
+            OR CDISASM_NORMALIZED_USE_ARCH_S390X
+            OR CDISASM_NORMALIZED_USE_ARCH_LOONGARCH
+            OR CDISASM_NORMALIZED_USE_ARCH_ALPHA
+            OR CDISASM_NORMALIZED_USE_ARCH_AMDGPU
+            OR CDISASM_NORMALIZED_USE_ARCH_AVR
+            OR CDISASM_NORMALIZED_USE_ARCH_CRIS
+            OR CDISASM_NORMALIZED_USE_ARCH_H8300
+            OR CDISASM_NORMALIZED_USE_ARCH_HEXAGON
+            OR CDISASM_NORMALIZED_USE_ARCH_HPPA
+            OR CDISASM_NORMALIZED_USE_ARCH_LANAI
+            OR CDISASM_NORMALIZED_USE_ARCH_M32R
+            OR CDISASM_NORMALIZED_USE_ARCH_MCS51
+            OR CDISASM_NORMALIZED_USE_ARCH_MSP430
+            OR CDISASM_NORMALIZED_USE_ARCH_NS32K
+            OR CDISASM_NORMALIZED_USE_ARCH_PDP11
+            OR CDISASM_NORMALIZED_USE_ARCH_RL78
+            OR CDISASM_NORMALIZED_USE_ARCH_RX
+            OR CDISASM_NORMALIZED_USE_ARCH_SH
+            OR CDISASM_NORMALIZED_USE_ARCH_SPARC
+            OR CDISASM_NORMALIZED_USE_ARCH_TRICORE
+            OR CDISASM_NORMALIZED_USE_ARCH_V850
+            OR CDISASM_NORMALIZED_USE_ARCH_VAX
+            OR CDISASM_NORMALIZED_USE_ARCH_VE
+            OR CDISASM_NORMALIZED_USE_ARCH_XCORE
+            OR CDISASM_NORMALIZED_USE_ARCH_XTENSA
+            OR CDISASM_NORMALIZED_USE_ARCH_Z8000))
     set(CDISASM_EFFECTIVE_USE_DISASM_FORMAT ON)
 endif()
 
@@ -241,6 +322,33 @@ set(CDISASM_CONFIG_USE_ARCH_MOS65XX ${CDISASM_NORMALIZED_USE_ARCH_MOS65XX})
 set(CDISASM_CONFIG_USE_ARCH_Z80 ${CDISASM_NORMALIZED_USE_ARCH_Z80})
 set(CDISASM_CONFIG_USE_ARCH_M680X ${CDISASM_NORMALIZED_USE_ARCH_M680X})
 set(CDISASM_CONFIG_USE_ARCH_IA64 ${CDISASM_NORMALIZED_USE_ARCH_IA64})
+set(CDISASM_CONFIG_USE_ARCH_Z8000 ${CDISASM_NORMALIZED_USE_ARCH_Z8000})
+set(CDISASM_CONFIG_USE_ARCH_XTENSA ${CDISASM_NORMALIZED_USE_ARCH_XTENSA})
+set(CDISASM_CONFIG_USE_ARCH_XCORE ${CDISASM_NORMALIZED_USE_ARCH_XCORE})
+set(CDISASM_CONFIG_USE_ARCH_VE ${CDISASM_NORMALIZED_USE_ARCH_VE})
+set(CDISASM_CONFIG_USE_ARCH_VAX ${CDISASM_NORMALIZED_USE_ARCH_VAX})
+set(CDISASM_CONFIG_USE_ARCH_V850 ${CDISASM_NORMALIZED_USE_ARCH_V850})
+set(CDISASM_CONFIG_USE_ARCH_TRICORE ${CDISASM_NORMALIZED_USE_ARCH_TRICORE})
+set(CDISASM_CONFIG_USE_ARCH_SPARC ${CDISASM_NORMALIZED_USE_ARCH_SPARC})
+set(CDISASM_CONFIG_USE_ARCH_SH ${CDISASM_NORMALIZED_USE_ARCH_SH})
+set(CDISASM_CONFIG_USE_ARCH_RX ${CDISASM_NORMALIZED_USE_ARCH_RX})
+set(CDISASM_CONFIG_USE_ARCH_RL78 ${CDISASM_NORMALIZED_USE_ARCH_RL78})
+set(CDISASM_CONFIG_USE_ARCH_PDP11 ${CDISASM_NORMALIZED_USE_ARCH_PDP11})
+set(CDISASM_CONFIG_USE_ARCH_NS32K ${CDISASM_NORMALIZED_USE_ARCH_NS32K})
+set(CDISASM_CONFIG_USE_ARCH_MSP430 ${CDISASM_NORMALIZED_USE_ARCH_MSP430})
+set(CDISASM_CONFIG_USE_ARCH_MCS51 ${CDISASM_NORMALIZED_USE_ARCH_MCS51})
+set(CDISASM_CONFIG_USE_ARCH_M32R ${CDISASM_NORMALIZED_USE_ARCH_M32R})
+set(CDISASM_CONFIG_USE_ARCH_LANAI ${CDISASM_NORMALIZED_USE_ARCH_LANAI})
+set(CDISASM_CONFIG_USE_ARCH_HPPA ${CDISASM_NORMALIZED_USE_ARCH_HPPA})
+set(CDISASM_CONFIG_USE_ARCH_HEXAGON ${CDISASM_NORMALIZED_USE_ARCH_HEXAGON})
+set(CDISASM_CONFIG_USE_ARCH_H8300 ${CDISASM_NORMALIZED_USE_ARCH_H8300})
+set(CDISASM_CONFIG_USE_ARCH_CRIS ${CDISASM_NORMALIZED_USE_ARCH_CRIS})
+set(CDISASM_CONFIG_USE_ARCH_AVR ${CDISASM_NORMALIZED_USE_ARCH_AVR})
+set(CDISASM_CONFIG_USE_ARCH_AMDGPU ${CDISASM_NORMALIZED_USE_ARCH_AMDGPU})
+set(CDISASM_CONFIG_USE_ARCH_ALPHA ${CDISASM_NORMALIZED_USE_ARCH_ALPHA})
+set(CDISASM_CONFIG_USE_ARCH_LOONGARCH ${CDISASM_NORMALIZED_USE_ARCH_LOONGARCH})
+set(CDISASM_CONFIG_USE_ARCH_S390X ${CDISASM_NORMALIZED_USE_ARCH_S390X})
+set(CDISASM_CONFIG_USE_ARCH_RISCV ${CDISASM_NORMALIZED_USE_ARCH_RISCV})
 set(CDISASM_CONFIG_USE_DISASM_FORMAT
     ${CDISASM_EFFECTIVE_USE_DISASM_FORMAT})
 set(CDISASM_CONFIG_USE_EXTRA_OPCODES
@@ -260,6 +368,33 @@ unset(CDISASM_CONFIG_USE_ARCH_MOS65XX)
 unset(CDISASM_CONFIG_USE_ARCH_Z80)
 unset(CDISASM_CONFIG_USE_ARCH_M680X)
 unset(CDISASM_CONFIG_USE_ARCH_IA64)
+unset(CDISASM_CONFIG_USE_ARCH_Z8000)
+unset(CDISASM_CONFIG_USE_ARCH_XTENSA)
+unset(CDISASM_CONFIG_USE_ARCH_XCORE)
+unset(CDISASM_CONFIG_USE_ARCH_VE)
+unset(CDISASM_CONFIG_USE_ARCH_VAX)
+unset(CDISASM_CONFIG_USE_ARCH_V850)
+unset(CDISASM_CONFIG_USE_ARCH_TRICORE)
+unset(CDISASM_CONFIG_USE_ARCH_SPARC)
+unset(CDISASM_CONFIG_USE_ARCH_SH)
+unset(CDISASM_CONFIG_USE_ARCH_RX)
+unset(CDISASM_CONFIG_USE_ARCH_RL78)
+unset(CDISASM_CONFIG_USE_ARCH_PDP11)
+unset(CDISASM_CONFIG_USE_ARCH_NS32K)
+unset(CDISASM_CONFIG_USE_ARCH_MSP430)
+unset(CDISASM_CONFIG_USE_ARCH_MCS51)
+unset(CDISASM_CONFIG_USE_ARCH_M32R)
+unset(CDISASM_CONFIG_USE_ARCH_LANAI)
+unset(CDISASM_CONFIG_USE_ARCH_HPPA)
+unset(CDISASM_CONFIG_USE_ARCH_HEXAGON)
+unset(CDISASM_CONFIG_USE_ARCH_H8300)
+unset(CDISASM_CONFIG_USE_ARCH_CRIS)
+unset(CDISASM_CONFIG_USE_ARCH_AVR)
+unset(CDISASM_CONFIG_USE_ARCH_AMDGPU)
+unset(CDISASM_CONFIG_USE_ARCH_ALPHA)
+unset(CDISASM_CONFIG_USE_ARCH_LOONGARCH)
+unset(CDISASM_CONFIG_USE_ARCH_S390X)
+unset(CDISASM_CONFIG_USE_ARCH_RISCV)
 unset(CDISASM_CONFIG_USE_DISASM_FORMAT)
 unset(CDISASM_CONFIG_USE_EXTRA_OPCODES)
 unset(CDISASM_CONFIG_USE_MIPS_ALLEGREX_UNVERIFIED)
@@ -387,6 +522,87 @@ endif()
 if(USE_ARCH_IA64)
     list(APPEND _cdisasm_sources src/ia64/cdisasm_ia64.c src/ia64/cdisasm_ia64_state.c src/ia64/cdisasm_ia64_dependencies.c)
 endif()
+if(USE_ARCH_Z8000)
+    list(APPEND _cdisasm_sources src/z8000/cdisasm_z8000.c)
+endif()
+if(USE_ARCH_XTENSA)
+    list(APPEND _cdisasm_sources src/xtensa/cdisasm_xtensa.c)
+endif()
+if(USE_ARCH_XCORE)
+    list(APPEND _cdisasm_sources src/xcore/cdisasm_xcore.c)
+endif()
+if(USE_ARCH_VE)
+    list(APPEND _cdisasm_sources src/ve/cdisasm_ve.c)
+endif()
+if(USE_ARCH_VAX)
+    list(APPEND _cdisasm_sources src/vax/cdisasm_vax.c)
+endif()
+if(USE_ARCH_V850)
+    list(APPEND _cdisasm_sources src/v850/cdisasm_v850.c)
+endif()
+if(USE_ARCH_TRICORE)
+    list(APPEND _cdisasm_sources src/tricore/cdisasm_tricore.c)
+endif()
+if(USE_ARCH_SPARC)
+    list(APPEND _cdisasm_sources src/sparc/cdisasm_sparc.c)
+endif()
+if(USE_ARCH_SH)
+    list(APPEND _cdisasm_sources src/sh/cdisasm_sh.c)
+endif()
+if(USE_ARCH_RX)
+    list(APPEND _cdisasm_sources src/rx/cdisasm_rx.c)
+endif()
+if(USE_ARCH_RL78)
+    list(APPEND _cdisasm_sources src/rl78/cdisasm_rl78.c)
+endif()
+if(USE_ARCH_PDP11)
+    list(APPEND _cdisasm_sources src/pdp11/cdisasm_pdp11.c)
+endif()
+if(USE_ARCH_NS32K)
+    list(APPEND _cdisasm_sources src/ns32k/cdisasm_ns32k.c)
+endif()
+if(USE_ARCH_MSP430)
+    list(APPEND _cdisasm_sources src/msp430/cdisasm_msp430.c)
+endif()
+if(USE_ARCH_MCS51)
+    list(APPEND _cdisasm_sources src/mcs51/cdisasm_mcs51.c)
+endif()
+if(USE_ARCH_M32R)
+    list(APPEND _cdisasm_sources src/m32r/cdisasm_m32r.c)
+endif()
+if(USE_ARCH_LANAI)
+    list(APPEND _cdisasm_sources src/lanai/cdisasm_lanai.c)
+endif()
+if(USE_ARCH_HPPA)
+    list(APPEND _cdisasm_sources src/hppa/cdisasm_hppa.c)
+endif()
+if(USE_ARCH_HEXAGON)
+    list(APPEND _cdisasm_sources src/hexagon/cdisasm_hexagon.c)
+endif()
+if(USE_ARCH_H8300)
+    list(APPEND _cdisasm_sources src/h8300/cdisasm_h8300.c)
+endif()
+if(USE_ARCH_CRIS)
+    list(APPEND _cdisasm_sources src/cris/cdisasm_cris.c)
+endif()
+if(USE_ARCH_AVR)
+    list(APPEND _cdisasm_sources src/avr/cdisasm_avr.c)
+endif()
+if(USE_ARCH_AMDGPU)
+    list(APPEND _cdisasm_sources src/amdgpu/cdisasm_amdgpu.c src/amdgpu/cdisasm_amdgpu_ops.c src/amdgpu/cdisasm_amdgpu_imm.c src/amdgpu/cdisasm_amdgpu_special.c src/amdgpu/cdisasm_amdgpu_tables.c)
+endif()
+if(USE_ARCH_ALPHA)
+    list(APPEND _cdisasm_sources src/alpha/cdisasm_alpha.c)
+endif()
+if(USE_ARCH_LOONGARCH)
+    list(APPEND _cdisasm_sources src/loongarch/cdisasm_loongarch.c)
+endif()
+if(USE_ARCH_S390X)
+    list(APPEND _cdisasm_sources src/s390x/cdisasm_s390x.c)
+endif()
+if(USE_ARCH_RISCV)
+    list(APPEND _cdisasm_sources src/riscv/cdisasm_riscv.c)
+endif()
 if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
     if(USE_ARCH_PPC)
         list(APPEND _cdisasm_sources src/ppc/cdisasm_ppc_format.c)
@@ -405,6 +621,87 @@ if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
     endif()
     if(USE_ARCH_IA64)
         list(APPEND _cdisasm_sources src/ia64/cdisasm_ia64_format.c)
+    endif()
+    if(USE_ARCH_Z8000)
+        list(APPEND _cdisasm_sources src/z8000/cdisasm_z8000_format.c)
+    endif()
+    if(USE_ARCH_XTENSA)
+        list(APPEND _cdisasm_sources src/xtensa/cdisasm_xtensa_format.c)
+    endif()
+    if(USE_ARCH_XCORE)
+        list(APPEND _cdisasm_sources src/xcore/cdisasm_xcore_format.c)
+    endif()
+    if(USE_ARCH_VE)
+        list(APPEND _cdisasm_sources src/ve/cdisasm_ve_format.c)
+    endif()
+    if(USE_ARCH_VAX)
+        list(APPEND _cdisasm_sources src/vax/cdisasm_vax_format.c)
+    endif()
+    if(USE_ARCH_V850)
+        list(APPEND _cdisasm_sources src/v850/cdisasm_v850_format.c)
+    endif()
+    if(USE_ARCH_TRICORE)
+        list(APPEND _cdisasm_sources src/tricore/cdisasm_tricore_format.c)
+    endif()
+    if(USE_ARCH_SPARC)
+        list(APPEND _cdisasm_sources src/sparc/cdisasm_sparc_format.c)
+    endif()
+    if(USE_ARCH_SH)
+        list(APPEND _cdisasm_sources src/sh/cdisasm_sh_format.c)
+    endif()
+    if(USE_ARCH_RX)
+        list(APPEND _cdisasm_sources src/rx/cdisasm_rx_format.c)
+    endif()
+    if(USE_ARCH_RL78)
+        list(APPEND _cdisasm_sources src/rl78/cdisasm_rl78_format.c)
+    endif()
+    if(USE_ARCH_PDP11)
+        list(APPEND _cdisasm_sources src/pdp11/cdisasm_pdp11_format.c)
+    endif()
+    if(USE_ARCH_NS32K)
+        list(APPEND _cdisasm_sources src/ns32k/cdisasm_ns32k_format.c)
+    endif()
+    if(USE_ARCH_MSP430)
+        list(APPEND _cdisasm_sources src/msp430/cdisasm_msp430_format.c)
+    endif()
+    if(USE_ARCH_MCS51)
+        list(APPEND _cdisasm_sources src/mcs51/cdisasm_mcs51_format.c)
+    endif()
+    if(USE_ARCH_M32R)
+        list(APPEND _cdisasm_sources src/m32r/cdisasm_m32r_format.c)
+    endif()
+    if(USE_ARCH_LANAI)
+        list(APPEND _cdisasm_sources src/lanai/cdisasm_lanai_format.c)
+    endif()
+    if(USE_ARCH_HPPA)
+        list(APPEND _cdisasm_sources src/hppa/cdisasm_hppa_format.c)
+    endif()
+    if(USE_ARCH_HEXAGON)
+        list(APPEND _cdisasm_sources src/hexagon/cdisasm_hexagon_format.c)
+    endif()
+    if(USE_ARCH_H8300)
+        list(APPEND _cdisasm_sources src/h8300/cdisasm_h8300_format.c)
+    endif()
+    if(USE_ARCH_CRIS)
+        list(APPEND _cdisasm_sources src/cris/cdisasm_cris_format.c)
+    endif()
+    if(USE_ARCH_AVR)
+        list(APPEND _cdisasm_sources src/avr/cdisasm_avr_format.c)
+    endif()
+    if(USE_ARCH_AMDGPU)
+        list(APPEND _cdisasm_sources src/amdgpu/cdisasm_amdgpu_format.c)
+    endif()
+    if(USE_ARCH_ALPHA)
+        list(APPEND _cdisasm_sources src/alpha/cdisasm_alpha_format.c)
+    endif()
+    if(USE_ARCH_LOONGARCH)
+        list(APPEND _cdisasm_sources src/loongarch/cdisasm_loongarch_format.c)
+    endif()
+    if(USE_ARCH_S390X)
+        list(APPEND _cdisasm_sources src/s390x/cdisasm_s390x_format.c)
+    endif()
+    if(USE_ARCH_RISCV)
+        list(APPEND _cdisasm_sources src/riscv/cdisasm_riscv_format.c)
     endif()
     if(USE_ARCH_M68K)
         list(APPEND _cdisasm_sources src/m68k/cdisasm_m68k_format.c)
@@ -570,6 +867,195 @@ if(CDISASM_VERIFY_GENERATED)
             COMMENT "Checking the generated IA64 descriptor tables"
             VERBATIM)
     endif()
+    if(USE_ARCH_Z8000)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_z8000.py" --check
+            COMMENT "Checking the generated Z8000 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_XTENSA)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_xtensa.py" --check
+            COMMENT "Checking the generated Xtensa form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_XCORE)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_xcore.py" --check
+            COMMENT "Checking the generated XCore form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_VE)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ve.py" --check
+            COMMENT "Checking the generated VE form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_VAX)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_vax.py" --check
+            COMMENT "Checking the generated VAX form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_V850)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_v850.py" --check
+            COMMENT "Checking the generated V850 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_TRICORE)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_tricore.py" --check
+            COMMENT "Checking the generated TriCore form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_SPARC)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_sparc.py" --check
+            COMMENT "Checking the generated SPARC form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_SH)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_sh.py" --check
+            COMMENT "Checking the generated SuperH form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_RX)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_rx.py" --check
+            COMMENT "Checking the generated RX form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_RL78)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_rl78.py" --check
+            COMMENT "Checking the generated RL78 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_PDP11)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_pdp11.py" --check
+            COMMENT "Checking the generated PDP-11 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_NS32K)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ns32k.py" --check
+            COMMENT "Checking the generated NS32000 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_MSP430)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_msp430.py" --check
+            COMMENT "Checking the generated MSP430 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_MCS51)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_mcs51.py" --check
+            COMMENT "Checking the generated MCS-51 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_M32R)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_m32r.py" --check
+            COMMENT "Checking the generated M32R form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_LANAI)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_lanai.py" --check
+            COMMENT "Checking the generated Lanai form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_HPPA)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_hppa.py" --check
+            COMMENT "Checking the generated PA-RISC form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_HEXAGON)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_hexagon.py" --check
+            COMMENT "Checking the generated Hexagon form tables"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_H8300)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_h8300.py" --check
+            COMMENT "Checking the generated H8/300 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_CRIS)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_cris.py" --check
+            COMMENT "Checking the generated CRIS form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_AVR)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_avr.py" --check
+            COMMENT "Checking the generated AVR form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_AMDGPU)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_amdgpu.py" --check
+            COMMENT "Checking the generated AMDGPU form tables"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_ALPHA)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_alpha.py" --check
+            COMMENT "Checking the generated Alpha form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_LOONGARCH)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_loongarch.py" --check
+            COMMENT "Checking the generated LoongArch form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_S390X)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_s390x.py" --check
+            COMMENT "Checking the generated s390x form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_RISCV)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_riscv.py" --check
+            COMMENT "Checking the generated RISC-V form table"
+            VERBATIM)
+    endif()
 
     if(USE_ARCH_M68K)
         add_custom_command(TARGET cdisasm_check_generated POST_BUILD
@@ -645,6 +1131,141 @@ if(USE_ARCH_IA64)
     add_library(cdisasm_ia64 INTERFACE)
     add_library(cdisasm::cdisasm_ia64 ALIAS cdisasm_ia64)
     target_link_libraries(cdisasm_ia64 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_Z8000)
+    add_library(cdisasm_z8000 INTERFACE)
+    add_library(cdisasm::cdisasm_z8000 ALIAS cdisasm_z8000)
+    target_link_libraries(cdisasm_z8000 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_XTENSA)
+    add_library(cdisasm_xtensa INTERFACE)
+    add_library(cdisasm::cdisasm_xtensa ALIAS cdisasm_xtensa)
+    target_link_libraries(cdisasm_xtensa INTERFACE cdisasm)
+endif()
+if(USE_ARCH_XCORE)
+    add_library(cdisasm_xcore INTERFACE)
+    add_library(cdisasm::cdisasm_xcore ALIAS cdisasm_xcore)
+    target_link_libraries(cdisasm_xcore INTERFACE cdisasm)
+endif()
+if(USE_ARCH_VE)
+    add_library(cdisasm_ve INTERFACE)
+    add_library(cdisasm::cdisasm_ve ALIAS cdisasm_ve)
+    target_link_libraries(cdisasm_ve INTERFACE cdisasm)
+endif()
+if(USE_ARCH_VAX)
+    add_library(cdisasm_vax INTERFACE)
+    add_library(cdisasm::cdisasm_vax ALIAS cdisasm_vax)
+    target_link_libraries(cdisasm_vax INTERFACE cdisasm)
+endif()
+if(USE_ARCH_V850)
+    add_library(cdisasm_v850 INTERFACE)
+    add_library(cdisasm::cdisasm_v850 ALIAS cdisasm_v850)
+    target_link_libraries(cdisasm_v850 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_TRICORE)
+    add_library(cdisasm_tricore INTERFACE)
+    add_library(cdisasm::cdisasm_tricore ALIAS cdisasm_tricore)
+    target_link_libraries(cdisasm_tricore INTERFACE cdisasm)
+endif()
+if(USE_ARCH_SPARC)
+    add_library(cdisasm_sparc INTERFACE)
+    add_library(cdisasm::cdisasm_sparc ALIAS cdisasm_sparc)
+    target_link_libraries(cdisasm_sparc INTERFACE cdisasm)
+endif()
+if(USE_ARCH_SH)
+    add_library(cdisasm_sh INTERFACE)
+    add_library(cdisasm::cdisasm_sh ALIAS cdisasm_sh)
+    target_link_libraries(cdisasm_sh INTERFACE cdisasm)
+endif()
+if(USE_ARCH_RX)
+    add_library(cdisasm_rx INTERFACE)
+    add_library(cdisasm::cdisasm_rx ALIAS cdisasm_rx)
+    target_link_libraries(cdisasm_rx INTERFACE cdisasm)
+endif()
+if(USE_ARCH_RL78)
+    add_library(cdisasm_rl78 INTERFACE)
+    add_library(cdisasm::cdisasm_rl78 ALIAS cdisasm_rl78)
+    target_link_libraries(cdisasm_rl78 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_PDP11)
+    add_library(cdisasm_pdp11 INTERFACE)
+    add_library(cdisasm::cdisasm_pdp11 ALIAS cdisasm_pdp11)
+    target_link_libraries(cdisasm_pdp11 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_NS32K)
+    add_library(cdisasm_ns32k INTERFACE)
+    add_library(cdisasm::cdisasm_ns32k ALIAS cdisasm_ns32k)
+    target_link_libraries(cdisasm_ns32k INTERFACE cdisasm)
+endif()
+if(USE_ARCH_MSP430)
+    add_library(cdisasm_msp430 INTERFACE)
+    add_library(cdisasm::cdisasm_msp430 ALIAS cdisasm_msp430)
+    target_link_libraries(cdisasm_msp430 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_MCS51)
+    add_library(cdisasm_mcs51 INTERFACE)
+    add_library(cdisasm::cdisasm_mcs51 ALIAS cdisasm_mcs51)
+    target_link_libraries(cdisasm_mcs51 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_M32R)
+    add_library(cdisasm_m32r INTERFACE)
+    add_library(cdisasm::cdisasm_m32r ALIAS cdisasm_m32r)
+    target_link_libraries(cdisasm_m32r INTERFACE cdisasm)
+endif()
+if(USE_ARCH_LANAI)
+    add_library(cdisasm_lanai INTERFACE)
+    add_library(cdisasm::cdisasm_lanai ALIAS cdisasm_lanai)
+    target_link_libraries(cdisasm_lanai INTERFACE cdisasm)
+endif()
+if(USE_ARCH_HPPA)
+    add_library(cdisasm_hppa INTERFACE)
+    add_library(cdisasm::cdisasm_hppa ALIAS cdisasm_hppa)
+    target_link_libraries(cdisasm_hppa INTERFACE cdisasm)
+endif()
+if(USE_ARCH_HEXAGON)
+    add_library(cdisasm_hexagon INTERFACE)
+    add_library(cdisasm::cdisasm_hexagon ALIAS cdisasm_hexagon)
+    target_link_libraries(cdisasm_hexagon INTERFACE cdisasm)
+endif()
+if(USE_ARCH_H8300)
+    add_library(cdisasm_h8300 INTERFACE)
+    add_library(cdisasm::cdisasm_h8300 ALIAS cdisasm_h8300)
+    target_link_libraries(cdisasm_h8300 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_CRIS)
+    add_library(cdisasm_cris INTERFACE)
+    add_library(cdisasm::cdisasm_cris ALIAS cdisasm_cris)
+    target_link_libraries(cdisasm_cris INTERFACE cdisasm)
+endif()
+if(USE_ARCH_AVR)
+    add_library(cdisasm_avr INTERFACE)
+    add_library(cdisasm::cdisasm_avr ALIAS cdisasm_avr)
+    target_link_libraries(cdisasm_avr INTERFACE cdisasm)
+endif()
+if(USE_ARCH_AMDGPU)
+    add_library(cdisasm_amdgpu INTERFACE)
+    add_library(cdisasm::cdisasm_amdgpu ALIAS cdisasm_amdgpu)
+    target_link_libraries(cdisasm_amdgpu INTERFACE cdisasm)
+endif()
+if(USE_ARCH_ALPHA)
+    add_library(cdisasm_alpha INTERFACE)
+    add_library(cdisasm::cdisasm_alpha ALIAS cdisasm_alpha)
+    target_link_libraries(cdisasm_alpha INTERFACE cdisasm)
+endif()
+if(USE_ARCH_LOONGARCH)
+    add_library(cdisasm_loongarch INTERFACE)
+    add_library(cdisasm::cdisasm_loongarch ALIAS cdisasm_loongarch)
+    target_link_libraries(cdisasm_loongarch INTERFACE cdisasm)
+endif()
+if(USE_ARCH_S390X)
+    add_library(cdisasm_s390x INTERFACE)
+    add_library(cdisasm::cdisasm_s390x ALIAS cdisasm_s390x)
+    target_link_libraries(cdisasm_s390x INTERFACE cdisasm)
+endif()
+if(USE_ARCH_RISCV)
+    add_library(cdisasm_riscv INTERFACE)
+    add_library(cdisasm::cdisasm_riscv ALIAS cdisasm_riscv)
+    target_link_libraries(cdisasm_riscv INTERFACE cdisasm)
 endif()
 
 if(USE_ARCH_M68K)
@@ -6890,6 +7511,620 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M68K AND CDISASM_EFFECTIVE_
     endif()
 endif()
 
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_RISCV AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_riscv_tests tests/test_riscv.c)
+    target_compile_features(cdisasm_riscv_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_riscv_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_riscv_tests COMMAND cdisasm_riscv_tests)
+    set_tests_properties(cdisasm_riscv_tests PROPERTIES LABELS "riscv")
+    add_executable(cdisasm_riscv_sweep tools/validation/riscv_sweep.c)
+    target_compile_features(cdisasm_riscv_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_riscv_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's RISC-V disassembler)
+    # when llvm-objdump and llvm-objcopy are found.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (RISC-V oracle test)")
+    find_program(CDISASM_LLVM_OBJCOPY NAMES llvm-objcopy-21 llvm-objcopy-22 llvm-objcopy-20 llvm-objcopy DOC "llvm-objcopy (RISC-V oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND CDISASM_LLVM_OBJCOPY AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_riscv_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/riscv_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_riscv_sweep>" --strict --examples 0 --random 100000)
+        add_test(NAME cdisasm_riscv_llvm_differential_aliases
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/riscv_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_riscv_sweep>" --strict --examples 0 --random 100000 --aliases)
+        set_tests_properties(cdisasm_riscv_llvm_differential cdisasm_riscv_llvm_differential_aliases PROPERTIES LABELS "riscv;oracle" TIMEOUT 1200)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_S390X AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_s390x_tests tests/test_s390x.c)
+    target_compile_features(cdisasm_s390x_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_s390x_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_s390x_tests COMMAND cdisasm_s390x_tests)
+    set_tests_properties(cdisasm_s390x_tests PROPERTIES LABELS "s390x")
+    add_executable(cdisasm_s390x_sweep tools/validation/s390x_sweep.c)
+    target_compile_features(cdisasm_s390x_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_s390x_sweep PRIVATE cdisasm)
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_program(CDISASM_LLVM_OBJCOPY NAMES llvm-objcopy-21 llvm-objcopy-22 llvm-objcopy-20 llvm-objcopy DOC "llvm-objcopy (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND CDISASM_LLVM_OBJCOPY AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_s390x_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/s390x_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_s390x_sweep>" --strict --examples 0)
+        set_tests_properties(cdisasm_s390x_llvm_differential PROPERTIES LABELS "s390x;oracle" TIMEOUT 1200)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_LOONGARCH AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_loongarch_tests tests/test_loongarch.c)
+    target_compile_features(cdisasm_loongarch_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_loongarch_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_loongarch_tests COMMAND cdisasm_loongarch_tests)
+    set_tests_properties(cdisasm_loongarch_tests PROPERTIES LABELS "loongarch")
+    add_executable(cdisasm_loongarch_sweep tools/validation/loongarch_sweep.c)
+    target_compile_features(cdisasm_loongarch_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_loongarch_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's LoongArch disassembler)
+    # when llvm-objdump and llvm-objcopy are found.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_program(CDISASM_LLVM_OBJCOPY NAMES llvm-objcopy-21 llvm-objcopy-22 llvm-objcopy-20 llvm-objcopy DOC "llvm-objcopy (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND CDISASM_LLVM_OBJCOPY AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_loongarch_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/loongarch_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_loongarch_sweep>" --strict --examples 0 --random 100000 --no-full)
+        set_tests_properties(cdisasm_loongarch_llvm_differential PROPERTIES LABELS "loongarch;oracle" TIMEOUT 1200)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_ALPHA AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_alpha_tests tests/test_alpha.c)
+    target_compile_features(cdisasm_alpha_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_alpha_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_alpha_tests COMMAND cdisasm_alpha_tests)
+    set_tests_properties(cdisasm_alpha_tests PROPERTIES LABELS "alpha")
+    add_executable(cdisasm_alpha_sweep tools/validation/alpha_sweep.c)
+    target_compile_features(cdisasm_alpha_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_alpha_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' Alpha disassembler,
+    # run as a black box) on every Alpha machine, when an objdump with Alpha
+    # support is found.
+    find_program(CDISASM_ALPHA_OBJDUMP NAMES all-objdump objdump-multiarch alpha-linux-gnu-objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with Alpha support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_ALPHA_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_alpha_objdump_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/alpha_objdump_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_alpha_sweep>" --objdump "${CDISASM_ALPHA_OBJDUMP}" --strict --examples 0 --quick)
+        set_tests_properties(cdisasm_alpha_objdump_differential PROPERTIES LABELS "alpha;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_AMDGPU AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_amdgpu_tests tests/test_amdgpu.c)
+    target_compile_features(cdisasm_amdgpu_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_amdgpu_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_amdgpu_tests COMMAND cdisasm_amdgpu_tests)
+    set_tests_properties(cdisasm_amdgpu_tests PROPERTIES LABELS "amdgpu")
+    add_executable(cdisasm_amdgpu_sweep tools/validation/amdgpu_sweep.c)
+    target_compile_features(cdisasm_amdgpu_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_amdgpu_sweep PRIVATE cdisasm)
+    # Differential check against llvm-mc --disassemble (LLVM's AMDGPU
+    # disassembler, run as a black box) when llvm-mc is found.
+    find_program(CDISASM_LLVM_MC NAMES llvm-mc-21 llvm-mc DOC "llvm-mc (AMDGPU oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_MC AND Python3_EXECUTABLE)
+        foreach(_amdgpu_cpu gfx803 gfx900 gfx90a gfx942 gfx1010 gfx1030)
+            add_test(NAME cdisasm_amdgpu_llvm_differential_${_amdgpu_cpu}
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/amdgpu_llvm_diff.py"
+                    --sweep-bin "$<TARGET_FILE:cdisasm_amdgpu_sweep>" --mc "${CDISASM_LLVM_MC}" --cpu ${_amdgpu_cpu} --opcodes 1 --random 2000 --strict)
+            set_tests_properties(cdisasm_amdgpu_llvm_differential_${_amdgpu_cpu} PROPERTIES LABELS "amdgpu;oracle" TIMEOUT 1800)
+        endforeach()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_AVR AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_avr_tests tests/test_avr.c)
+    target_compile_features(cdisasm_avr_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_avr_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_avr_tests COMMAND cdisasm_avr_tests)
+    set_tests_properties(cdisasm_avr_tests PROPERTIES LABELS "avr")
+    add_executable(cdisasm_avr_sweep tools/validation/avr_sweep.c)
+    target_compile_features(cdisasm_avr_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_avr_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's AVR disassembler):
+    # every first word on every AVR family, when llvm-objdump is found.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_avr_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/avr_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_avr_sweep>" --strict --examples 0 --random 20000)
+        set_tests_properties(cdisasm_avr_llvm_differential PROPERTIES LABELS "avr;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_CRIS AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_cris_tests tests/test_cris.c)
+    target_compile_features(cdisasm_cris_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_cris_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_cris_tests COMMAND cdisasm_cris_tests)
+    set_tests_properties(cdisasm_cris_tests PROPERTIES LABELS "cris")
+    add_executable(cdisasm_cris_sweep tools/validation/cris_sweep.c)
+    target_compile_features(cdisasm_cris_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_cris_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' CRIS disassembler,
+    # run as a black box) when an objdump that knows crisv32 is found.
+    find_program(CDISASM_CRIS_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with CRIS support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_CRIS_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_CRIS_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_cris_objdump_help ERROR_QUIET)
+        if(_cdisasm_cris_objdump_help MATCHES "crisv32")
+            add_test(NAME cdisasm_cris_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/cris_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_cris_sweep>" --objdump "${CDISASM_CRIS_OBJDUMP}" --samples 1 --prefix-samples 1 --random 20000)
+            set_tests_properties(cdisasm_cris_objdump_differential PROPERTIES LABELS "cris;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_H8300 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_h8300_tests tests/test_h8300.c)
+    target_compile_features(cdisasm_h8300_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_h8300_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_h8300_tests COMMAND cdisasm_h8300_tests)
+    set_tests_properties(cdisasm_h8300_tests PROPERTIES LABELS "h8300")
+    add_executable(cdisasm_h8300_sweep tools/validation/h8300_sweep.c)
+    target_compile_features(cdisasm_h8300_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_h8300_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' H8/300 disassembler,
+    # run as a black box) when an objdump that knows h8300sx is found.
+    find_program(CDISASM_H8300_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with H8/300 support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_H8300_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_H8300_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_h8300_objdump_help ERROR_QUIET)
+        if(_cdisasm_h8300_objdump_help MATCHES "h8300sx")
+            add_test(NAME cdisasm_h8300_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/h8300_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_h8300_sweep>" --objdump "${CDISASM_H8300_OBJDUMP}" --strict --examples 3
+                    --machines h8300,h8300sx --tails 1 --prefix-tails 1 --per-form 2 --random 20000)
+            set_tests_properties(cdisasm_h8300_objdump_differential PROPERTIES LABELS "h8300;oracle" TIMEOUT 1800)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_HEXAGON AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_hexagon_tests tests/test_hexagon.c)
+    target_compile_features(cdisasm_hexagon_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_hexagon_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_hexagon_tests COMMAND cdisasm_hexagon_tests)
+    set_tests_properties(cdisasm_hexagon_tests PROPERTIES LABELS "hexagon")
+    add_executable(cdisasm_hexagon_sweep tools/validation/hexagon_sweep.c)
+    target_compile_features(cdisasm_hexagon_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_hexagon_sweep PRIVATE cdisasm)
+    # Packet-level differential check against llvm-objdump (LLVM's Hexagon
+    # disassembler) on every CPU id in both immediate styles, when
+    # llvm-objdump and llvm-objcopy are found.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_program(CDISASM_LLVM_OBJCOPY NAMES llvm-objcopy-21 llvm-objcopy-22 llvm-objcopy-20 llvm-objcopy DOC "llvm-objcopy (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND CDISASM_LLVM_OBJCOPY AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_hexagon_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/hexagon_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_hexagon_sweep>" --strict --examples 5 --per-form 4 --random 20000 --packets 20000)
+        set_tests_properties(cdisasm_hexagon_llvm_differential PROPERTIES LABELS "hexagon;oracle" TIMEOUT 3600)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_HPPA AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_hppa_tests tests/test_hppa.c)
+    target_compile_features(cdisasm_hppa_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_hppa_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_hppa_tests COMMAND cdisasm_hppa_tests)
+    set_tests_properties(cdisasm_hppa_tests PROPERTIES LABELS "hppa")
+    add_executable(cdisasm_hppa_sweep tools/validation/hppa_sweep.c)
+    target_compile_features(cdisasm_hppa_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_hppa_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (run as a black box) when an
+    # objdump with the hppa target and Python 3 with numpy are found.
+    find_program(CDISASM_HPPA_OBJDUMP NAMES all-objdump hppa-linux-gnu-objdump hppa64-linux-gnu-objdump
+        PATHS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with the hppa target (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_HPPA_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_hppa_objdump_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/hppa_objdump_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_hppa_sweep>" --objdump "${CDISASM_HPPA_OBJDUMP}" --strict --examples 0
+                --corpora forms,random --random 200000)
+        set_tests_properties(cdisasm_hppa_objdump_differential PROPERTIES LABELS "hppa;oracle" TIMEOUT 1200)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_LANAI AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_lanai_tests tests/test_lanai.c)
+    target_compile_features(cdisasm_lanai_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_lanai_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_lanai_tests COMMAND cdisasm_lanai_tests)
+    set_tests_properties(cdisasm_lanai_tests PROPERTIES LABELS "lanai")
+    add_executable(cdisasm_lanai_sweep tools/validation/lanai_sweep.c)
+    target_compile_features(cdisasm_lanai_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_lanai_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's Lanai disassembler)
+    # when llvm-objdump is found.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_lanai_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/lanai_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_lanai_sweep>" --strict --examples 0 --random 100000)
+        set_tests_properties(cdisasm_lanai_llvm_differential PROPERTIES LABELS "lanai;oracle" TIMEOUT 1200)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M32R AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_m32r_tests tests/test_m32r.c)
+    target_compile_features(cdisasm_m32r_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_m32r_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_m32r_tests COMMAND cdisasm_m32r_tests)
+    set_tests_properties(cdisasm_m32r_tests PROPERTIES LABELS "m32r")
+    add_executable(cdisasm_m32r_sweep tools/validation/m32r_sweep.c)
+    target_compile_features(cdisasm_m32r_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_m32r_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' M32R disassembler,
+    # run as a black box) when an objdump that knows m32r is found.
+    find_program(CDISASM_M32R_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with M32R support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_M32R_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_M32R_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_m32r_objdump_help ERROR_QUIET)
+        if(_cdisasm_m32r_objdump_help MATCHES "m32r2")
+            add_test(NAME cdisasm_m32r_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m32r_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_m32r_sweep>" --objdump "${CDISASM_M32R_OBJDUMP}" --samples 4 --random 20000)
+            set_tests_properties(cdisasm_m32r_objdump_differential PROPERTIES LABELS "m32r;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_MCS51 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_mcs51_tests tests/test_mcs51.c)
+    target_compile_features(cdisasm_mcs51_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_mcs51_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_mcs51_tests COMMAND cdisasm_mcs51_tests)
+    set_tests_properties(cdisasm_mcs51_tests PROPERTIES LABELS "mcs51")
+    add_executable(cdisasm_mcs51_sweep tools/validation/mcs51_sweep.c)
+    target_compile_features(cdisasm_mcs51_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_mcs51_sweep PRIVATE cdisasm)
+    # No LLVM or binutils 8051 disassembler exists: the differential is against
+    # an independent Python decoder written from Intel's MCS-51 manual
+    # (tools/mcs51/mcs51_ref.py). The ctest runs every opcode with every first
+    # operand byte and sampled second bytes; --full runs all 2^24 inputs.
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_EXECUTABLE)
+        add_test(NAME cdisasm_mcs51_ref_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/mcs51_ref_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_mcs51_sweep>" --second 17)
+        set_tests_properties(cdisasm_mcs51_ref_differential PROPERTIES LABELS "mcs51;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_MSP430 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_msp430_tests tests/test_msp430.c)
+    target_compile_features(cdisasm_msp430_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_msp430_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_msp430_tests COMMAND cdisasm_msp430_tests)
+    set_tests_properties(cdisasm_msp430_tests PROPERTIES LABELS "msp430")
+    add_executable(cdisasm_msp430_sweep tools/validation/msp430_sweep.c)
+    target_compile_features(cdisasm_msp430_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_msp430_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's MSP430 disassembler):
+    # every first word with several extension words, when llvm-objdump is found.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_msp430_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/msp430_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_msp430_sweep>" --strict --examples 0 --random 20000)
+        set_tests_properties(cdisasm_msp430_llvm_differential PROPERTIES LABELS "msp430;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_NS32K AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_ns32k_tests tests/test_ns32k.c)
+    target_compile_features(cdisasm_ns32k_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_ns32k_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_ns32k_tests COMMAND cdisasm_ns32k_tests)
+    set_tests_properties(cdisasm_ns32k_tests PROPERTIES LABELS "ns32k")
+    add_executable(cdisasm_ns32k_sweep tools/validation/ns32k_sweep.c)
+    target_compile_features(cdisasm_ns32k_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_ns32k_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils, -m ns32k:32032 / ns32k:32532),
+    # run as a black box, when an objdump that knows the NS32000 is found.
+    find_program(CDISASM_BINUTILS_OBJDUMP NAMES all-objdump ns32k-pc532-netbsd-objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "GNU objdump with every target (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_BINUTILS_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_ns32k_objdump_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ns32k_objdump_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_ns32k_sweep>" --objdump "${CDISASM_BINUTILS_OBJDUMP}" --strict --examples 0 --random 100000)
+        set_tests_properties(cdisasm_ns32k_objdump_differential PROPERTIES LABELS "ns32k;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_PDP11 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_pdp11_tests tests/test_pdp11.c)
+    target_compile_features(cdisasm_pdp11_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_pdp11_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_pdp11_tests COMMAND cdisasm_pdp11_tests)
+    set_tests_properties(cdisasm_pdp11_tests PROPERTIES LABELS "pdp11")
+    add_executable(cdisasm_pdp11_sweep tools/validation/pdp11_sweep.c)
+    target_compile_features(cdisasm_pdp11_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_pdp11_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils, -m pdp11) when it is found:
+    # all 65,536 first words with sampled extension words.
+    find_program(CDISASM_BINUTILS_OBJDUMP NAMES all-objdump HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "GNU objdump for every target (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_BINUTILS_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_pdp11_objdump_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/pdp11_objdump_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_pdp11_sweep>" --objdump "${CDISASM_BINUTILS_OBJDUMP}" --strict --examples 0 --samples 2 --random 20000 --cpus)
+        set_tests_properties(cdisasm_pdp11_objdump_differential PROPERTIES LABELS "pdp11;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_RL78 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_rl78_tests tests/test_rl78.c)
+    target_compile_features(cdisasm_rl78_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_rl78_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_rl78_tests COMMAND cdisasm_rl78_tests)
+    set_tests_properties(cdisasm_rl78_tests PROPERTIES LABELS "rl78")
+    add_executable(cdisasm_rl78_sweep tools/validation/rl78_sweep.c)
+    target_compile_features(cdisasm_rl78_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_rl78_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' RL78 disassembler,
+    # run as a black box) when an objdump that knows rl78 is found.
+    find_program(CDISASM_RL78_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with RL78 support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_RL78_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_RL78_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_rl78_objdump_help ERROR_QUIET)
+        if(_cdisasm_rl78_objdump_help MATCHES "rl78")
+            add_test(NAME cdisasm_rl78_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/rl78_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_rl78_sweep>" --objdump "${CDISASM_RL78_OBJDUMP}" --tails 1 --random 20000 --examples 5)
+            set_tests_properties(cdisasm_rl78_objdump_differential PROPERTIES LABELS "rl78;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_RX AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_rx_tests tests/test_rx.c)
+    target_compile_features(cdisasm_rx_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_rx_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_rx_tests COMMAND cdisasm_rx_tests)
+    set_tests_properties(cdisasm_rx_tests PROPERTIES LABELS "rx")
+    add_executable(cdisasm_rx_sweep tools/validation/rx_sweep.c)
+    target_compile_features(cdisasm_rx_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_rx_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' RX disassembler,
+    # run as a black box) when an objdump that knows rx is found.
+    find_program(CDISASM_RX_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with RX support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_RX_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_RX_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_rx_objdump_help ERROR_QUIET)
+        if(_cdisasm_rx_objdump_help MATCHES "rx:v3")
+            add_test(NAME cdisasm_rx_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/rx_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_rx_sweep>" --objdump "${CDISASM_RX_OBJDUMP}" --strict --examples 5
+                    --tails 1 --random 20000 --per-form 4 --endian little)
+            set_tests_properties(cdisasm_rx_objdump_differential PROPERTIES LABELS "rx;oracle" TIMEOUT 1800)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_SH AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_sh_tests tests/test_sh.c)
+    target_compile_features(cdisasm_sh_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_sh_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_sh_tests COMMAND cdisasm_sh_tests)
+    set_tests_properties(cdisasm_sh_tests PROPERTIES LABELS "sh")
+    add_executable(cdisasm_sh_sweep tools/validation/sh_sweep.c)
+    target_compile_features(cdisasm_sh_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_sh_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' SuperH disassembler,
+    # run as a black box) on every machine and byte order, when found.
+    find_program(CDISASM_SH_OBJDUMP NAMES all-objdump sh-elf-objdump sh4-linux-gnu-objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "GNU objdump with SuperH support (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_SH_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_sh_objdump_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/sh_objdump_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_sh_sweep>" --objdump "${CDISASM_SH_OBJDUMP}" --strict --examples 0 --random 20000 --jobs 3)
+        set_tests_properties(cdisasm_sh_objdump_differential PROPERTIES LABELS "sh;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_SPARC AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_sparc_tests tests/test_sparc.c)
+    target_compile_features(cdisasm_sparc_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_sparc_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_sparc_tests COMMAND cdisasm_sparc_tests)
+    set_tests_properties(cdisasm_sparc_tests PROPERTIES LABELS "sparc")
+    add_executable(cdisasm_sparc_sweep tools/validation/sparc_sweep.c)
+    target_compile_features(cdisasm_sparc_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_sparc_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's SPARC disassembler)
+    # in every CPU/endianness/style configuration, when llvm-objdump is found.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_sparc_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/sparc_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_sparc_sweep>" --strict --examples 0 --per-field 2 --random 20000)
+        set_tests_properties(cdisasm_sparc_llvm_differential PROPERTIES LABELS "sparc;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_TRICORE AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_tricore_tests tests/test_tricore.c)
+    target_compile_features(cdisasm_tricore_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_tricore_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_tricore_tests COMMAND cdisasm_tricore_tests)
+    set_tests_properties(cdisasm_tricore_tests PROPERTIES LABELS "tricore")
+    add_executable(cdisasm_tricore_sweep tools/validation/tricore_sweep.c)
+    target_compile_features(cdisasm_tricore_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_tricore_sweep PRIVATE cdisasm)
+    # Differential check against Capstone 5 (the capstone Python module, a
+    # black-box oracle) on every CPU id, when a Python with it is found;
+    # point CDISASM_TRICORE_CAPSTONE_PYTHON at a venv that has it.
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    set(CDISASM_TRICORE_CAPSTONE_PYTHON "${Python3_EXECUTABLE}" CACHE FILEPATH "Python with the capstone module (TriCore oracle test)")
+    if(CDISASM_TRICORE_CAPSTONE_PYTHON)
+        execute_process(COMMAND "${CDISASM_TRICORE_CAPSTONE_PYTHON}" -I -c "import capstone; capstone.CS_ARCH_TRICORE"
+            RESULT_VARIABLE _cdisasm_tricore_capstone OUTPUT_QUIET ERROR_QUIET)
+        if(_cdisasm_tricore_capstone EQUAL 0)
+            add_test(NAME cdisasm_tricore_capstone_differential
+                COMMAND "${CDISASM_TRICORE_CAPSTONE_PYTHON}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/tricore_capstone_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_tricore_sweep>" --strict --examples 20 --per-form 16 --random 100000)
+            set_tests_properties(cdisasm_tricore_capstone_differential PROPERTIES LABELS "tricore;oracle" TIMEOUT 1800 SKIP_RETURN_CODE 77)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_V850 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_v850_tests tests/test_v850.c)
+    target_compile_features(cdisasm_v850_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_v850_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_v850_tests COMMAND cdisasm_v850_tests)
+    set_tests_properties(cdisasm_v850_tests PROPERTIES LABELS "v850")
+    add_executable(cdisasm_v850_sweep tools/validation/v850_sweep.c)
+    target_compile_features(cdisasm_v850_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_v850_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils, run as a black box)
+    # when an objdump with the V850 machines is found.
+    find_program(CDISASM_V850_OBJDUMP NAMES all-objdump v850-elf-objdump PATHS "$ENV{HOME}/.cache/binutils-oracle/install/bin"
+                 DOC "GNU objdump with V850 support (V850 oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_V850_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_V850_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_v850_objdump_help ERROR_QUIET)
+        if(_cdisasm_v850_objdump_help MATCHES "v850e3v5")
+            add_test(NAME cdisasm_v850_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/v850_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_v850_sweep>" --objdump "${CDISASM_V850_OBJDUMP}" --strict --examples 5)
+            set_tests_properties(cdisasm_v850_objdump_differential PROPERTIES LABELS "v850;oracle" TIMEOUT 3600)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_VAX AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_vax_tests tests/test_vax.c)
+    target_compile_features(cdisasm_vax_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_vax_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_vax_tests COMMAND cdisasm_vax_tests)
+    set_tests_properties(cdisasm_vax_tests PROPERTIES LABELS "vax")
+    add_executable(cdisasm_vax_sweep tools/validation/vax_sweep.c)
+    target_compile_features(cdisasm_vax_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_vax_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils, -m vax) when it is found:
+    # every opcode with every specifier byte in the first two operand positions.
+    find_program(CDISASM_BINUTILS_OBJDUMP NAMES all-objdump HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "GNU objdump for every target (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_BINUTILS_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_vax_objdump_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/vax_objdump_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_vax_sweep>" --objdump "${CDISASM_BINUTILS_OBJDUMP}" --strict --examples 0 --quick --random 20000)
+        set_tests_properties(cdisasm_vax_objdump_differential PROPERTIES LABELS "vax;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_VE AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_ve_tests tests/test_ve.c)
+    target_compile_features(cdisasm_ve_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_ve_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_ve_tests COMMAND cdisasm_ve_tests)
+    set_tests_properties(cdisasm_ve_tests PROPERTIES LABELS "ve")
+    add_executable(cdisasm_ve_sweep tools/validation/ve_sweep.c)
+    target_compile_features(cdisasm_ve_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_ve_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's VE disassembler) when
+    # llvm-objdump is found: every opcode byte with random fields, every form.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_ve_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ve_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_ve_sweep>" --strict --examples 10 --per-op 1000 --per-form 2)
+        set_tests_properties(cdisasm_ve_llvm_differential PROPERTIES LABELS "ve;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_XCORE AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_xcore_tests tests/test_xcore.c)
+    target_compile_features(cdisasm_xcore_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_xcore_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_xcore_tests COMMAND cdisasm_xcore_tests)
+    set_tests_properties(cdisasm_xcore_tests PROPERTIES LABELS "xcore")
+    add_executable(cdisasm_xcore_sweep tools/validation/xcore_sweep.c)
+    target_compile_features(cdisasm_xcore_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_xcore_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's XCore disassembler)
+    # when llvm-objdump is found: every 16-bit halfword, sampled 32-bit words.
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_xcore_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/xcore_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_xcore_sweep>" --strict --examples 0 --random 100000)
+        set_tests_properties(cdisasm_xcore_llvm_differential PROPERTIES LABELS "xcore;oracle" TIMEOUT 1200)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_XTENSA AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_xtensa_tests tests/test_xtensa.c)
+    target_compile_features(cdisasm_xtensa_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_xtensa_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_xtensa_tests COMMAND cdisasm_xtensa_tests)
+    set_tests_properties(cdisasm_xtensa_tests PROPERTIES LABELS "xtensa")
+    add_executable(cdisasm_xtensa_sweep tools/validation/xtensa_sweep.c)
+    target_compile_features(cdisasm_xtensa_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_xtensa_sweep PRIVATE cdisasm)
+    # Differential check against llvm-objdump (LLVM's Xtensa disassembler)
+    # when llvm-objdump is found (and llvm-mc for the relative style).
+    find_program(CDISASM_LLVM_OBJDUMP NAMES llvm-objdump-21 llvm-objdump-22 llvm-objdump-20 llvm-objdump DOC "llvm-objdump (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_LLVM_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_xtensa_llvm_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/xtensa_llvm_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_xtensa_sweep>" --strict --examples 0 --random 100000 --mc)
+        set_tests_properties(cdisasm_xtensa_llvm_differential PROPERTIES LABELS "xtensa;oracle" TIMEOUT 1200)
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_Z8000 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_z8000_tests tests/test_z8000.c)
+    target_compile_features(cdisasm_z8000_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_z8000_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_z8000_tests COMMAND cdisasm_z8000_tests)
+    set_tests_properties(cdisasm_z8000_tests PROPERTIES LABELS "z8000")
+    add_executable(cdisasm_z8000_sweep tools/validation/z8000_sweep.c)
+    target_compile_features(cdisasm_z8000_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_z8000_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils, -m z8001 / z8002),
+    # run as a black box, when an objdump that knows the Z8000 is found.
+    find_program(CDISASM_BINUTILS_OBJDUMP NAMES all-objdump z8k-coff-objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "GNU objdump with every target (oracle tests)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_BINUTILS_OBJDUMP AND Python3_EXECUTABLE)
+        add_test(NAME cdisasm_z8000_objdump_differential
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z8000_objdump_diff.py"
+                --sweep "$<TARGET_FILE:cdisasm_z8000_sweep>" --objdump "${CDISASM_BINUTILS_OBJDUMP}" --strict --examples 0 --samples 2 --random 100000)
+        set_tests_properties(cdisasm_z8000_objdump_differential PROPERTIES LABELS "z8000;oracle" TIMEOUT 1800)
+    endif()
+endif()
+
 if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_MIPS)
     if(_cdisasm_has_tools AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
         add_executable(cdisasm_mips_random_probe tools/validation/mips_random_probe.c)
@@ -6997,6 +8232,114 @@ endif()
 if(USE_ARCH_IA64)
     list(APPEND _cdisasm_install_targets cdisasm_ia64)
     list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_ia64.h)
+endif()
+if(USE_ARCH_Z8000)
+    list(APPEND _cdisasm_install_targets cdisasm_z8000)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_z8000.h)
+endif()
+if(USE_ARCH_XTENSA)
+    list(APPEND _cdisasm_install_targets cdisasm_xtensa)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_xtensa.h)
+endif()
+if(USE_ARCH_XCORE)
+    list(APPEND _cdisasm_install_targets cdisasm_xcore)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_xcore.h)
+endif()
+if(USE_ARCH_VE)
+    list(APPEND _cdisasm_install_targets cdisasm_ve)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_ve.h)
+endif()
+if(USE_ARCH_VAX)
+    list(APPEND _cdisasm_install_targets cdisasm_vax)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_vax.h)
+endif()
+if(USE_ARCH_V850)
+    list(APPEND _cdisasm_install_targets cdisasm_v850)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_v850.h)
+endif()
+if(USE_ARCH_TRICORE)
+    list(APPEND _cdisasm_install_targets cdisasm_tricore)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_tricore.h)
+endif()
+if(USE_ARCH_SPARC)
+    list(APPEND _cdisasm_install_targets cdisasm_sparc)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_sparc.h)
+endif()
+if(USE_ARCH_SH)
+    list(APPEND _cdisasm_install_targets cdisasm_sh)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_sh.h)
+endif()
+if(USE_ARCH_RX)
+    list(APPEND _cdisasm_install_targets cdisasm_rx)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_rx.h)
+endif()
+if(USE_ARCH_RL78)
+    list(APPEND _cdisasm_install_targets cdisasm_rl78)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_rl78.h)
+endif()
+if(USE_ARCH_PDP11)
+    list(APPEND _cdisasm_install_targets cdisasm_pdp11)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_pdp11.h)
+endif()
+if(USE_ARCH_NS32K)
+    list(APPEND _cdisasm_install_targets cdisasm_ns32k)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_ns32k.h)
+endif()
+if(USE_ARCH_MSP430)
+    list(APPEND _cdisasm_install_targets cdisasm_msp430)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_msp430.h)
+endif()
+if(USE_ARCH_MCS51)
+    list(APPEND _cdisasm_install_targets cdisasm_mcs51)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_mcs51.h)
+endif()
+if(USE_ARCH_M32R)
+    list(APPEND _cdisasm_install_targets cdisasm_m32r)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_m32r.h)
+endif()
+if(USE_ARCH_LANAI)
+    list(APPEND _cdisasm_install_targets cdisasm_lanai)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_lanai.h)
+endif()
+if(USE_ARCH_HPPA)
+    list(APPEND _cdisasm_install_targets cdisasm_hppa)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_hppa.h)
+endif()
+if(USE_ARCH_HEXAGON)
+    list(APPEND _cdisasm_install_targets cdisasm_hexagon)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_hexagon.h)
+endif()
+if(USE_ARCH_H8300)
+    list(APPEND _cdisasm_install_targets cdisasm_h8300)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_h8300.h)
+endif()
+if(USE_ARCH_CRIS)
+    list(APPEND _cdisasm_install_targets cdisasm_cris)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_cris.h)
+endif()
+if(USE_ARCH_AVR)
+    list(APPEND _cdisasm_install_targets cdisasm_avr)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_avr.h)
+endif()
+if(USE_ARCH_AMDGPU)
+    list(APPEND _cdisasm_install_targets cdisasm_amdgpu)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_amdgpu.h)
+endif()
+if(USE_ARCH_ALPHA)
+    list(APPEND _cdisasm_install_targets cdisasm_alpha)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_alpha.h)
+endif()
+if(USE_ARCH_LOONGARCH)
+    list(APPEND _cdisasm_install_targets cdisasm_loongarch)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_loongarch.h)
+endif()
+if(USE_ARCH_S390X)
+    list(APPEND _cdisasm_install_targets cdisasm_s390x)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_s390x.h)
+endif()
+if(USE_ARCH_RISCV)
+    list(APPEND _cdisasm_install_targets cdisasm_riscv)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_riscv.h)
 endif()
 if(USE_ARCH_M68K)
     list(APPEND _cdisasm_install_targets cdisasm_m68k)

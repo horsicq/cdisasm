@@ -954,7 +954,7 @@ static cdisasm_status t32_decode_extra_load_store(uint32_t word, uint64_t addres
                 break;
             default: return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
         }
-        if (((word >> 12) & 15u) == 15u) {
+        if (((word >> 12) & 15u) == 15u && operation != 7u) { /* LDR to PC jumps. */
             /* Rt=PC selects hint/branch aliases for some loads, but there
              * is no corresponding store alias. Do not let a reserved
              * STR[B/H] PC encoding fall through to the generated masks. */
@@ -984,7 +984,7 @@ static cdisasm_status t32_decode_extra_load_store(uint32_t word, uint64_t addres
         writeback = 0u;
         add = 1u;
         offset = 0u;
-        if (rt == 15u || (rn == 15u && !load)) {
+        if ((rt == 15u && operation != 7u) || (rn == 15u && !load)) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
         instruction->name_id = operation == 0u   ? CDISASM_ARM_NAME_STRH
@@ -1213,7 +1213,8 @@ static cdisasm_status t32_decode_exclusive_and_table(uint32_t word, cdisasm_arm_
         unsigned rm = word & 15u;
 
         *recognized = 1;
-        if (rn == 15u || rm == 15u) {
+        /* The table commonly follows the instruction: PC is a valid base. */
+        if (rn == 13u || rm == 13u || rm == 15u) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
 #if !USE_EXTRA_OPCODES
@@ -1504,6 +1505,36 @@ static cdisasm_status t32_decode_block_transfer(uint32_t word, cdisasm_arm_instr
 #endif
 }
 
+/* B<c>.W and B.W. Their first halfword can look like that of a data-processing
+ * immediate (MOVT, ADR, BFI...); the second one's bit 15 tells them apart. */
+static cdisasm_status t32_decode_wide_branch(uint16_t first, uint16_t second, uint64_t address, cdisasm_arm_instruction *instruction,
+                                             cdisasm_arm_requirements *required_capabilities)
+{
+    const uint32_t sign = (first >> 10) & 1u, j1 = (second >> 13) & 1u, j2 = (second >> 11) & 1u, condition = (first >> 6) & 15u;
+    int64_t displacement;
+
+    if ((first & UINT16_C(0xf800)) != UINT16_C(0xf000) || (second & UINT16_C(0xc000)) != UINT16_C(0x8000)) {
+        return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
+    }
+    if ((second & UINT16_C(0x1000)) != 0u) {
+        const uint32_t i1 = (j1 ^ sign) ^ 1u, i2 = (j2 ^ sign) ^ 1u;
+
+        displacement = t32_sign_extend((sign << 24) | (i1 << 23) | (i2 << 22) | ((uint32_t)(first & UINT16_C(0x03ff)) << 12) | ((uint32_t)(second & UINT16_C(0x07ff)) << 1), 25);
+        instruction->opcode_groups |= CDISASM_GROUP_JUMP;
+    } else {
+        if (condition >= 14u) {
+            return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
+        }
+        displacement = t32_sign_extend((sign << 20) | (j2 << 19) | (j1 << 18) | ((uint32_t)(first & UINT16_C(0x003f)) << 12) | ((uint32_t)(second & UINT16_C(0x07ff)) << 1), 21);
+        instruction->condition = (cdisasm_arm_condition)condition;
+        instruction->opcode_groups |= CDISASM_GROUP_JUMP | CDISASM_GROUP_CONDITIONAL;
+    }
+    instruction->name_id = CDISASM_ARM_NAME_B;
+    t32_append_relative_target(instruction, address + UINT64_C(4) + (uint64_t)displacement, displacement);
+    cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7);
+    return CDISASM_STATUS_OK;
+}
+
 static cdisasm_status t32_decode_32_extra(uint16_t first, uint16_t second, uint64_t address, cdisasm_arm_instruction *instruction,
                                           cdisasm_arm_requirements *required_capabilities, int *recognized)
 {
@@ -1708,7 +1739,7 @@ t32_after_shifted_logical:
         unsigned shift_amount = ((canonical >> 10) & 28u) | ((canonical >> 6) & 3u);
 
         *recognized = 1;
-        if (rn >= 13u || rd >= 13u || rm == 15u) {
+        if (rn == 13u || rn == 15u || rd == 13u || rd == 15u || rm == 13u || rm == 15u) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
 #if !USE_EXTRA_OPCODES
@@ -2838,7 +2869,7 @@ t32_after_shifted_logical:
         uint32_t immediate = 0u;
 
         *recognized = 1;
-        if (!t32_expand_modified_immediate(encoded, &immediate) || rn >= 13u || rd >= 13u) {
+        if (!t32_expand_modified_immediate(encoded, &immediate) || rn == 13u || rn == 15u || rd == 13u || rd == 15u) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
 #if !USE_EXTRA_OPCODES
@@ -3178,6 +3209,10 @@ cdisasm_status cdisasm_arm_decode_t32_core(uint32_t raw_instruction, uint32_t op
     }
     second = (uint16_t)(raw_instruction >> 16);
 
+    status = t32_decode_wide_branch(first, second, address, instruction, required_capabilities);
+    if (status != CDISASM_STATUS_UNSUPPORTED_INSTRUCTION) {
+        return status;
+    }
     status = t32_decode_psr_transfer(first, second, instruction, required_capabilities, &extra_recognized);
     if (extra_recognized) {
         return status;

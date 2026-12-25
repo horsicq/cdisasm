@@ -11,6 +11,33 @@
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_Z80
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_M680X
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_IA64
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_Z8000
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_XTENSA
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_XCORE
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_VE
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_VAX
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_V850
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_TRICORE
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_SPARC
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_SH
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_RX
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_RL78
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_PDP11
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_NS32K
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_MSP430
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_MCS51
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_M32R
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_LANAI
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_HPPA
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_HEXAGON
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_H8300
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_CRIS
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_AVR
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_AMDGPU
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_ALPHA
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_LOONGARCH
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_S390X
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_RISCV
 #cmakedefine01 CDISASM_CONFIG_USE_DISASM_FORMAT
 #cmakedefine01 CDISASM_CONFIG_USE_EXTRA_OPCODES
 #cmakedefine01 CDISASM_CONFIG_USE_MIPS_ALLEGREX_UNVERIFIED
@@ -91,6 +118,195 @@
 #  endif
 #else
 #  define USE_ARCH_IA64 CDISASM_CONFIG_USE_ARCH_IA64
+#endif
+#if defined(USE_ARCH_Z8000)
+#  if USE_ARCH_Z8000 != CDISASM_CONFIG_USE_ARCH_Z8000
+#    error "USE_ARCH_Z8000 conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_Z8000 CDISASM_CONFIG_USE_ARCH_Z8000
+#endif
+#if defined(USE_ARCH_XTENSA)
+#  if USE_ARCH_XTENSA != CDISASM_CONFIG_USE_ARCH_XTENSA
+#    error "USE_ARCH_XTENSA conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_XTENSA CDISASM_CONFIG_USE_ARCH_XTENSA
+#endif
+#if defined(USE_ARCH_XCORE)
+#  if USE_ARCH_XCORE != CDISASM_CONFIG_USE_ARCH_XCORE
+#    error "USE_ARCH_XCORE conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_XCORE CDISASM_CONFIG_USE_ARCH_XCORE
+#endif
+#if defined(USE_ARCH_VE)
+#  if USE_ARCH_VE != CDISASM_CONFIG_USE_ARCH_VE
+#    error "USE_ARCH_VE conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_VE CDISASM_CONFIG_USE_ARCH_VE
+#endif
+#if defined(USE_ARCH_VAX)
+#  if USE_ARCH_VAX != CDISASM_CONFIG_USE_ARCH_VAX
+#    error "USE_ARCH_VAX conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_VAX CDISASM_CONFIG_USE_ARCH_VAX
+#endif
+#if defined(USE_ARCH_V850)
+#  if USE_ARCH_V850 != CDISASM_CONFIG_USE_ARCH_V850
+#    error "USE_ARCH_V850 conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_V850 CDISASM_CONFIG_USE_ARCH_V850
+#endif
+#if defined(USE_ARCH_TRICORE)
+#  if USE_ARCH_TRICORE != CDISASM_CONFIG_USE_ARCH_TRICORE
+#    error "USE_ARCH_TRICORE conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_TRICORE CDISASM_CONFIG_USE_ARCH_TRICORE
+#endif
+#if defined(USE_ARCH_SPARC)
+#  if USE_ARCH_SPARC != CDISASM_CONFIG_USE_ARCH_SPARC
+#    error "USE_ARCH_SPARC conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_SPARC CDISASM_CONFIG_USE_ARCH_SPARC
+#endif
+#if defined(USE_ARCH_SH)
+#  if USE_ARCH_SH != CDISASM_CONFIG_USE_ARCH_SH
+#    error "USE_ARCH_SH conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_SH CDISASM_CONFIG_USE_ARCH_SH
+#endif
+#if defined(USE_ARCH_RX)
+#  if USE_ARCH_RX != CDISASM_CONFIG_USE_ARCH_RX
+#    error "USE_ARCH_RX conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_RX CDISASM_CONFIG_USE_ARCH_RX
+#endif
+#if defined(USE_ARCH_RL78)
+#  if USE_ARCH_RL78 != CDISASM_CONFIG_USE_ARCH_RL78
+#    error "USE_ARCH_RL78 conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_RL78 CDISASM_CONFIG_USE_ARCH_RL78
+#endif
+#if defined(USE_ARCH_PDP11)
+#  if USE_ARCH_PDP11 != CDISASM_CONFIG_USE_ARCH_PDP11
+#    error "USE_ARCH_PDP11 conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_PDP11 CDISASM_CONFIG_USE_ARCH_PDP11
+#endif
+#if defined(USE_ARCH_NS32K)
+#  if USE_ARCH_NS32K != CDISASM_CONFIG_USE_ARCH_NS32K
+#    error "USE_ARCH_NS32K conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_NS32K CDISASM_CONFIG_USE_ARCH_NS32K
+#endif
+#if defined(USE_ARCH_MSP430)
+#  if USE_ARCH_MSP430 != CDISASM_CONFIG_USE_ARCH_MSP430
+#    error "USE_ARCH_MSP430 conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_MSP430 CDISASM_CONFIG_USE_ARCH_MSP430
+#endif
+#if defined(USE_ARCH_MCS51)
+#  if USE_ARCH_MCS51 != CDISASM_CONFIG_USE_ARCH_MCS51
+#    error "USE_ARCH_MCS51 conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_MCS51 CDISASM_CONFIG_USE_ARCH_MCS51
+#endif
+#if defined(USE_ARCH_M32R)
+#  if USE_ARCH_M32R != CDISASM_CONFIG_USE_ARCH_M32R
+#    error "USE_ARCH_M32R conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_M32R CDISASM_CONFIG_USE_ARCH_M32R
+#endif
+#if defined(USE_ARCH_LANAI)
+#  if USE_ARCH_LANAI != CDISASM_CONFIG_USE_ARCH_LANAI
+#    error "USE_ARCH_LANAI conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_LANAI CDISASM_CONFIG_USE_ARCH_LANAI
+#endif
+#if defined(USE_ARCH_HPPA)
+#  if USE_ARCH_HPPA != CDISASM_CONFIG_USE_ARCH_HPPA
+#    error "USE_ARCH_HPPA conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_HPPA CDISASM_CONFIG_USE_ARCH_HPPA
+#endif
+#if defined(USE_ARCH_HEXAGON)
+#  if USE_ARCH_HEXAGON != CDISASM_CONFIG_USE_ARCH_HEXAGON
+#    error "USE_ARCH_HEXAGON conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_HEXAGON CDISASM_CONFIG_USE_ARCH_HEXAGON
+#endif
+#if defined(USE_ARCH_H8300)
+#  if USE_ARCH_H8300 != CDISASM_CONFIG_USE_ARCH_H8300
+#    error "USE_ARCH_H8300 conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_H8300 CDISASM_CONFIG_USE_ARCH_H8300
+#endif
+#if defined(USE_ARCH_CRIS)
+#  if USE_ARCH_CRIS != CDISASM_CONFIG_USE_ARCH_CRIS
+#    error "USE_ARCH_CRIS conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_CRIS CDISASM_CONFIG_USE_ARCH_CRIS
+#endif
+#if defined(USE_ARCH_AVR)
+#  if USE_ARCH_AVR != CDISASM_CONFIG_USE_ARCH_AVR
+#    error "USE_ARCH_AVR conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_AVR CDISASM_CONFIG_USE_ARCH_AVR
+#endif
+#if defined(USE_ARCH_AMDGPU)
+#  if USE_ARCH_AMDGPU != CDISASM_CONFIG_USE_ARCH_AMDGPU
+#    error "USE_ARCH_AMDGPU conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_AMDGPU CDISASM_CONFIG_USE_ARCH_AMDGPU
+#endif
+#if defined(USE_ARCH_ALPHA)
+#  if USE_ARCH_ALPHA != CDISASM_CONFIG_USE_ARCH_ALPHA
+#    error "USE_ARCH_ALPHA conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_ALPHA CDISASM_CONFIG_USE_ARCH_ALPHA
+#endif
+#if defined(USE_ARCH_LOONGARCH)
+#  if USE_ARCH_LOONGARCH != CDISASM_CONFIG_USE_ARCH_LOONGARCH
+#    error "USE_ARCH_LOONGARCH conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_LOONGARCH CDISASM_CONFIG_USE_ARCH_LOONGARCH
+#endif
+#if defined(USE_ARCH_S390X)
+#  if USE_ARCH_S390X != CDISASM_CONFIG_USE_ARCH_S390X
+#    error "USE_ARCH_S390X conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_S390X CDISASM_CONFIG_USE_ARCH_S390X
+#endif
+#if defined(USE_ARCH_RISCV)
+#  if USE_ARCH_RISCV != CDISASM_CONFIG_USE_ARCH_RISCV
+#    error "USE_ARCH_RISCV conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_RISCV CDISASM_CONFIG_USE_ARCH_RISCV
 #endif
 
 #if defined(USE_DISASM_FORMAT)
