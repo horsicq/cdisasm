@@ -97,6 +97,156 @@
 #define USE_ARCH_IA64 CDISASM_CONFIG_USE_ARCH_IA64
 #endif
 
+/* ARC is not part of the source-tree fallback set: off unless the build defines it. */
+#ifndef USE_ARCH_ARC
+#define USE_ARCH_ARC 0
+#endif
+
+/* MicroBlaze is not part of the source-tree fallback set: off unless the build defines it. */
+#ifndef USE_ARCH_MICROBLAZE
+#define USE_ARCH_MICROBLAZE 0
+#endif
+
+#ifndef USE_ARCH_RISCV
+#define USE_ARCH_RISCV 0
+#endif
+
+#ifndef USE_ARCH_S390X
+#define USE_ARCH_S390X 0
+#endif
+
+#ifndef USE_ARCH_LOONGARCH
+#define USE_ARCH_LOONGARCH 0
+#endif
+
+#ifndef USE_ARCH_ALPHA
+#define USE_ARCH_ALPHA 0
+#endif
+
+#ifndef USE_ARCH_AMDGPU
+#define USE_ARCH_AMDGPU 0
+#endif
+
+#ifndef USE_ARCH_AVR
+#define USE_ARCH_AVR 0
+#endif
+
+#ifndef USE_ARCH_CRIS
+#define USE_ARCH_CRIS 0
+#endif
+
+#ifndef USE_ARCH_H8300
+#define USE_ARCH_H8300 0
+#endif
+
+#ifndef USE_ARCH_HEXAGON
+#define USE_ARCH_HEXAGON 0
+#endif
+
+#ifndef USE_ARCH_HPPA
+#define USE_ARCH_HPPA 0
+#endif
+
+#ifndef USE_ARCH_LANAI
+#define USE_ARCH_LANAI 0
+#endif
+
+#ifndef USE_ARCH_M32R
+#define USE_ARCH_M32R 0
+#endif
+
+#ifndef USE_ARCH_MCS51
+#define USE_ARCH_MCS51 0
+#endif
+
+#ifndef USE_ARCH_MSP430
+#define USE_ARCH_MSP430 0
+#endif
+
+#ifndef USE_ARCH_NS32K
+#define USE_ARCH_NS32K 0
+#endif
+
+#ifndef USE_ARCH_PDP11
+#define USE_ARCH_PDP11 0
+#endif
+
+#ifndef USE_ARCH_RL78
+#define USE_ARCH_RL78 0
+#endif
+
+#ifndef USE_ARCH_RX
+#define USE_ARCH_RX 0
+#endif
+
+#ifndef USE_ARCH_SH
+#define USE_ARCH_SH 0
+#endif
+
+#ifndef USE_ARCH_SPARC
+#define USE_ARCH_SPARC 0
+#endif
+
+#ifndef USE_ARCH_TRICORE
+#define USE_ARCH_TRICORE 0
+#endif
+
+#ifndef USE_ARCH_V850
+#define USE_ARCH_V850 0
+#endif
+
+#ifndef USE_ARCH_VAX
+#define USE_ARCH_VAX 0
+#endif
+
+#ifndef USE_ARCH_VE
+#define USE_ARCH_VE 0
+#endif
+
+#ifndef USE_ARCH_XCORE
+#define USE_ARCH_XCORE 0
+#endif
+
+#ifndef USE_ARCH_XTENSA
+#define USE_ARCH_XTENSA 0
+#endif
+
+#ifndef USE_ARCH_Z8000
+#define USE_ARCH_Z8000 0
+#endif
+
+#ifndef USE_ARCH_CSKY
+#define USE_ARCH_CSKY 0
+#endif
+
+#ifndef USE_ARCH_M32C
+#define USE_ARCH_M32C 0
+#endif
+
+#ifndef USE_ARCH_OR1K
+#define USE_ARCH_OR1K 0
+#endif
+
+#ifndef USE_ARCH_S12Z
+#define USE_ARCH_S12Z 0
+#endif
+
+#ifndef USE_ARCH_TIC4X
+#define USE_ARCH_TIC4X 0
+#endif
+
+#ifndef USE_ARCH_TIC54X
+#define USE_ARCH_TIC54X 0
+#endif
+
+#ifndef USE_ARCH_TIC6X
+#define USE_ARCH_TIC6X 0
+#endif
+
+#ifndef USE_ARCH_XGATE
+#define USE_ARCH_XGATE 0
+#endif
+
 #if defined(USE_DISASM_FORMAT)
 #if USE_DISASM_FORMAT != CDISASM_CONFIG_USE_DISASM_FORMAT
 #error "USE_DISASM_FORMAT conflicts with the configured cdisasm library"

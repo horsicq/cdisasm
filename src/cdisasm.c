@@ -37,6 +37,36 @@ size_t CDISASM_CALL cdisasm_instruction_size(cdisasm_cpu_id cpu_id)
 #if USE_ARCH_IA64
         case CDISASM_CPU_GROUP_IA64: return sizeof(cdisasm_ia64_bundle);
 #endif
+#if USE_ARCH_XGATE
+        case CDISASM_CPU_GROUP_XGATE: return sizeof(cdisasm_xgate_instruction);
+#endif
+#if USE_ARCH_TIC6X
+        case CDISASM_CPU_GROUP_TIC6X: return sizeof(cdisasm_tic6x_instruction);
+#endif
+#if USE_ARCH_TIC54X
+        case CDISASM_CPU_GROUP_TIC54X: return sizeof(cdisasm_tic54x_instruction);
+#endif
+#if USE_ARCH_TIC4X
+        case CDISASM_CPU_GROUP_TIC4X: return sizeof(cdisasm_tic4x_instruction);
+#endif
+#if USE_ARCH_S12Z
+        case CDISASM_CPU_GROUP_S12Z: return sizeof(cdisasm_s12z_instruction);
+#endif
+#if USE_ARCH_OR1K
+        case CDISASM_CPU_GROUP_OR1K: return sizeof(cdisasm_or1k_instruction);
+#endif
+#if USE_ARCH_MICROBLAZE
+        case CDISASM_CPU_GROUP_MICROBLAZE: return sizeof(cdisasm_microblaze_instruction);
+#endif
+#if USE_ARCH_M32C
+        case CDISASM_CPU_GROUP_M32C: return sizeof(cdisasm_m32c_instruction);
+#endif
+#if USE_ARCH_CSKY
+        case CDISASM_CPU_GROUP_CSKY: return sizeof(cdisasm_csky_instruction);
+#endif
+#if USE_ARCH_ARC
+        case CDISASM_CPU_GROUP_ARC: return sizeof(cdisasm_arc_instruction);
+#endif
 #if USE_ARCH_Z8000
         case CDISASM_CPU_GROUP_Z8000: return sizeof(cdisasm_z8000_instruction);
 #endif
@@ -156,6 +186,36 @@ cdisasm_status CDISASM_CALL cdisasm_cpu_decode_flag_mask(cdisasm_cpu_id cpu_id, 
 #endif
 #if USE_ARCH_IA64
         case CDISASM_CPU_GROUP_IA64: return cdisasm_ia64_cpu_decode_flag_mask(cpu_id, mode, flags);
+#endif
+#if USE_ARCH_XGATE
+        case CDISASM_CPU_GROUP_XGATE: return cdisasm_xgate_cpu_decode_flag_mask((cdisasm_xgate_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_TIC6X
+        case CDISASM_CPU_GROUP_TIC6X: return cdisasm_tic6x_cpu_decode_flag_mask((cdisasm_tic6x_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_TIC54X
+        case CDISASM_CPU_GROUP_TIC54X: return cdisasm_tic54x_cpu_decode_flag_mask((cdisasm_tic54x_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_TIC4X
+        case CDISASM_CPU_GROUP_TIC4X: return cdisasm_tic4x_cpu_decode_flag_mask((cdisasm_tic4x_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_S12Z
+        case CDISASM_CPU_GROUP_S12Z: return cdisasm_s12z_cpu_decode_flag_mask((cdisasm_s12z_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_OR1K
+        case CDISASM_CPU_GROUP_OR1K: return cdisasm_or1k_cpu_decode_flag_mask((cdisasm_or1k_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_MICROBLAZE
+        case CDISASM_CPU_GROUP_MICROBLAZE: return cdisasm_microblaze_cpu_decode_flag_mask((cdisasm_microblaze_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_M32C
+        case CDISASM_CPU_GROUP_M32C: return cdisasm_m32c_cpu_decode_flag_mask((cdisasm_m32c_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_CSKY
+        case CDISASM_CPU_GROUP_CSKY: return cdisasm_csky_cpu_decode_flag_mask((cdisasm_csky_cpu_id)cpu_id, mode, flags);
+#endif
+#if USE_ARCH_ARC
+        case CDISASM_CPU_GROUP_ARC: return cdisasm_arc_cpu_decode_flag_mask((cdisasm_arc_cpu_id)cpu_id, mode, flags);
 #endif
 #if USE_ARCH_Z8000
         case CDISASM_CPU_GROUP_Z8000: return cdisasm_z8000_cpu_decode_flag_mask((cdisasm_z8000_cpu_id)cpu_id, mode, flags);
@@ -284,6 +344,36 @@ uint32_t CDISASM_CALL cdisasm_decode(cdisasm_cpu_id cpu_id, uint32_t mode, const
 #endif
 #if USE_ARCH_IA64
         case CDISASM_CPU_GROUP_IA64: return cdisasm_ia64_decode_bundle(cpu_id, mode, code, code_size, address, flags, instruction);
+#endif
+#if USE_ARCH_XGATE
+        case CDISASM_CPU_GROUP_XGATE: return cdisasm_xgate_decode((cdisasm_xgate_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_xgate_instruction *)instruction);
+#endif
+#if USE_ARCH_TIC6X
+        case CDISASM_CPU_GROUP_TIC6X: return cdisasm_tic6x_decode((cdisasm_tic6x_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_tic6x_instruction *)instruction);
+#endif
+#if USE_ARCH_TIC54X
+        case CDISASM_CPU_GROUP_TIC54X: return cdisasm_tic54x_decode((cdisasm_tic54x_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_tic54x_instruction *)instruction);
+#endif
+#if USE_ARCH_TIC4X
+        case CDISASM_CPU_GROUP_TIC4X: return cdisasm_tic4x_decode((cdisasm_tic4x_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_tic4x_instruction *)instruction);
+#endif
+#if USE_ARCH_S12Z
+        case CDISASM_CPU_GROUP_S12Z: return cdisasm_s12z_decode((cdisasm_s12z_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_s12z_instruction *)instruction);
+#endif
+#if USE_ARCH_OR1K
+        case CDISASM_CPU_GROUP_OR1K: return cdisasm_or1k_decode((cdisasm_or1k_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_or1k_instruction *)instruction);
+#endif
+#if USE_ARCH_MICROBLAZE
+        case CDISASM_CPU_GROUP_MICROBLAZE: return cdisasm_microblaze_decode((cdisasm_microblaze_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_microblaze_instruction *)instruction);
+#endif
+#if USE_ARCH_M32C
+        case CDISASM_CPU_GROUP_M32C: return cdisasm_m32c_decode((cdisasm_m32c_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_m32c_instruction *)instruction);
+#endif
+#if USE_ARCH_CSKY
+        case CDISASM_CPU_GROUP_CSKY: return cdisasm_csky_decode((cdisasm_csky_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_csky_instruction *)instruction);
+#endif
+#if USE_ARCH_ARC
+        case CDISASM_CPU_GROUP_ARC: return cdisasm_arc_decode((cdisasm_arc_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_arc_instruction *)instruction);
 #endif
 #if USE_ARCH_Z8000
         case CDISASM_CPU_GROUP_Z8000: return cdisasm_z8000_decode((cdisasm_z8000_cpu_id)cpu_id, mode, code, code_size, address, flags, (cdisasm_z8000_instruction *)instruction);

@@ -96,6 +96,16 @@ option(USE_ARCH_MOS65XX "Build the MOS 6502/65C02/65C816 decoder" ON)
 option(USE_ARCH_Z80 "Build the Intel 8080/8085, Z80/Z180 and SM83 decoder" ON)
 option(USE_ARCH_M680X "Build the Motorola 6800/6805/6809/68HC11/CPU12 family decoder" ON)
 option(USE_ARCH_IA64 "Build the Intel Itanium IA-64 decoder" ON)
+option(USE_ARCH_XGATE "Build the NXP XGATE decoder" ON)
+option(USE_ARCH_TIC6X "Build the TI TMS320C6000 (C62x/C64x/C64x+/C67x/C67x+/C674x) decoder" ON)
+option(USE_ARCH_TIC54X "Build the TI TMS320C54x decoder" ON)
+option(USE_ARCH_TIC4X "Build the TI TMS320C3x/C4x decoder" ON)
+option(USE_ARCH_S12Z "Build the NXP S12Z (CPU12Z) decoder" ON)
+option(USE_ARCH_OR1K "Build the OpenRISC 1000 (or1k/or1knd) decoder" ON)
+option(USE_ARCH_MICROBLAZE "Build the Xilinx MicroBlaze decoder" ON)
+option(USE_ARCH_M32C "Build the Renesas M16C / M32C decoder" ON)
+option(USE_ARCH_CSKY "Build the C-SKY (CK510/CK610 V1, CK801-CK860 V2) decoder" ON)
+option(USE_ARCH_ARC "Build the Synopsys ARC (ARC600/ARC601/ARC700, ARCv2 EM/HS) decoder" ON)
 option(USE_ARCH_Z8000 "Build the Zilog Z8000 (Z8001/Z8002) decoder" ON)
 option(USE_ARCH_XTENSA "Build the Xtensa decoder" ON)
 option(USE_ARCH_XCORE "Build the XCore decoder" ON)
@@ -195,6 +205,16 @@ foreach(_cdisasm_boolean IN ITEMS
         USE_ARCH_Z80
         USE_ARCH_M680X
         USE_ARCH_IA64
+        USE_ARCH_XGATE
+        USE_ARCH_TIC6X
+        USE_ARCH_TIC54X
+        USE_ARCH_TIC4X
+        USE_ARCH_S12Z
+        USE_ARCH_OR1K
+        USE_ARCH_MICROBLAZE
+        USE_ARCH_M32C
+        USE_ARCH_CSKY
+        USE_ARCH_ARC
         USE_ARCH_Z8000
         USE_ARCH_XTENSA
         USE_ARCH_XCORE
@@ -274,7 +294,17 @@ if(CDISASM_NORMALIZED_USE_DISASM_FORMAT
             OR CDISASM_NORMALIZED_USE_ARCH_VE
             OR CDISASM_NORMALIZED_USE_ARCH_XCORE
             OR CDISASM_NORMALIZED_USE_ARCH_XTENSA
-            OR CDISASM_NORMALIZED_USE_ARCH_Z8000))
+            OR CDISASM_NORMALIZED_USE_ARCH_Z8000
+            OR CDISASM_NORMALIZED_USE_ARCH_ARC
+            OR CDISASM_NORMALIZED_USE_ARCH_CSKY
+            OR CDISASM_NORMALIZED_USE_ARCH_M32C
+            OR CDISASM_NORMALIZED_USE_ARCH_MICROBLAZE
+            OR CDISASM_NORMALIZED_USE_ARCH_OR1K
+            OR CDISASM_NORMALIZED_USE_ARCH_S12Z
+            OR CDISASM_NORMALIZED_USE_ARCH_TIC4X
+            OR CDISASM_NORMALIZED_USE_ARCH_TIC54X
+            OR CDISASM_NORMALIZED_USE_ARCH_TIC6X
+            OR CDISASM_NORMALIZED_USE_ARCH_XGATE))
     set(CDISASM_EFFECTIVE_USE_DISASM_FORMAT ON)
 endif()
 
@@ -322,6 +352,16 @@ set(CDISASM_CONFIG_USE_ARCH_MOS65XX ${CDISASM_NORMALIZED_USE_ARCH_MOS65XX})
 set(CDISASM_CONFIG_USE_ARCH_Z80 ${CDISASM_NORMALIZED_USE_ARCH_Z80})
 set(CDISASM_CONFIG_USE_ARCH_M680X ${CDISASM_NORMALIZED_USE_ARCH_M680X})
 set(CDISASM_CONFIG_USE_ARCH_IA64 ${CDISASM_NORMALIZED_USE_ARCH_IA64})
+set(CDISASM_CONFIG_USE_ARCH_XGATE ${CDISASM_NORMALIZED_USE_ARCH_XGATE})
+set(CDISASM_CONFIG_USE_ARCH_TIC6X ${CDISASM_NORMALIZED_USE_ARCH_TIC6X})
+set(CDISASM_CONFIG_USE_ARCH_TIC54X ${CDISASM_NORMALIZED_USE_ARCH_TIC54X})
+set(CDISASM_CONFIG_USE_ARCH_TIC4X ${CDISASM_NORMALIZED_USE_ARCH_TIC4X})
+set(CDISASM_CONFIG_USE_ARCH_S12Z ${CDISASM_NORMALIZED_USE_ARCH_S12Z})
+set(CDISASM_CONFIG_USE_ARCH_OR1K ${CDISASM_NORMALIZED_USE_ARCH_OR1K})
+set(CDISASM_CONFIG_USE_ARCH_MICROBLAZE ${CDISASM_NORMALIZED_USE_ARCH_MICROBLAZE})
+set(CDISASM_CONFIG_USE_ARCH_M32C ${CDISASM_NORMALIZED_USE_ARCH_M32C})
+set(CDISASM_CONFIG_USE_ARCH_CSKY ${CDISASM_NORMALIZED_USE_ARCH_CSKY})
+set(CDISASM_CONFIG_USE_ARCH_ARC ${CDISASM_NORMALIZED_USE_ARCH_ARC})
 set(CDISASM_CONFIG_USE_ARCH_Z8000 ${CDISASM_NORMALIZED_USE_ARCH_Z8000})
 set(CDISASM_CONFIG_USE_ARCH_XTENSA ${CDISASM_NORMALIZED_USE_ARCH_XTENSA})
 set(CDISASM_CONFIG_USE_ARCH_XCORE ${CDISASM_NORMALIZED_USE_ARCH_XCORE})
@@ -368,6 +408,16 @@ unset(CDISASM_CONFIG_USE_ARCH_MOS65XX)
 unset(CDISASM_CONFIG_USE_ARCH_Z80)
 unset(CDISASM_CONFIG_USE_ARCH_M680X)
 unset(CDISASM_CONFIG_USE_ARCH_IA64)
+unset(CDISASM_CONFIG_USE_ARCH_XGATE)
+unset(CDISASM_CONFIG_USE_ARCH_TIC6X)
+unset(CDISASM_CONFIG_USE_ARCH_TIC54X)
+unset(CDISASM_CONFIG_USE_ARCH_TIC4X)
+unset(CDISASM_CONFIG_USE_ARCH_S12Z)
+unset(CDISASM_CONFIG_USE_ARCH_OR1K)
+unset(CDISASM_CONFIG_USE_ARCH_MICROBLAZE)
+unset(CDISASM_CONFIG_USE_ARCH_M32C)
+unset(CDISASM_CONFIG_USE_ARCH_CSKY)
+unset(CDISASM_CONFIG_USE_ARCH_ARC)
 unset(CDISASM_CONFIG_USE_ARCH_Z8000)
 unset(CDISASM_CONFIG_USE_ARCH_XTENSA)
 unset(CDISASM_CONFIG_USE_ARCH_XCORE)
@@ -522,6 +572,36 @@ endif()
 if(USE_ARCH_IA64)
     list(APPEND _cdisasm_sources src/ia64/cdisasm_ia64.c src/ia64/cdisasm_ia64_state.c src/ia64/cdisasm_ia64_dependencies.c)
 endif()
+if(USE_ARCH_XGATE)
+    list(APPEND _cdisasm_sources src/xgate/cdisasm_xgate.c)
+endif()
+if(USE_ARCH_TIC6X)
+    list(APPEND _cdisasm_sources src/tic6x/cdisasm_tic6x.c)
+endif()
+if(USE_ARCH_TIC54X)
+    list(APPEND _cdisasm_sources src/tic54x/cdisasm_tic54x.c)
+endif()
+if(USE_ARCH_TIC4X)
+    list(APPEND _cdisasm_sources src/tic4x/cdisasm_tic4x.c src/tic4x/cdisasm_tic4x_c30.c)
+endif()
+if(USE_ARCH_S12Z)
+    list(APPEND _cdisasm_sources src/s12z/cdisasm_s12z.c)
+endif()
+if(USE_ARCH_OR1K)
+    list(APPEND _cdisasm_sources src/or1k/cdisasm_or1k.c)
+endif()
+if(USE_ARCH_MICROBLAZE)
+    list(APPEND _cdisasm_sources src/microblaze/cdisasm_microblaze.c)
+endif()
+if(USE_ARCH_M32C)
+    list(APPEND _cdisasm_sources src/m32c/cdisasm_m32c.c)
+endif()
+if(USE_ARCH_CSKY)
+    list(APPEND _cdisasm_sources src/csky/cdisasm_csky.c)
+endif()
+if(USE_ARCH_ARC)
+    list(APPEND _cdisasm_sources src/arc/cdisasm_arc.c)
+endif()
 if(USE_ARCH_Z8000)
     list(APPEND _cdisasm_sources src/z8000/cdisasm_z8000.c)
 endif()
@@ -621,6 +701,36 @@ if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
     endif()
     if(USE_ARCH_IA64)
         list(APPEND _cdisasm_sources src/ia64/cdisasm_ia64_format.c)
+    endif()
+    if(USE_ARCH_XGATE)
+        list(APPEND _cdisasm_sources src/xgate/cdisasm_xgate_format.c)
+    endif()
+    if(USE_ARCH_TIC6X)
+        list(APPEND _cdisasm_sources src/tic6x/cdisasm_tic6x_format.c)
+    endif()
+    if(USE_ARCH_TIC54X)
+        list(APPEND _cdisasm_sources src/tic54x/cdisasm_tic54x_format.c)
+    endif()
+    if(USE_ARCH_TIC4X)
+        list(APPEND _cdisasm_sources src/tic4x/cdisasm_tic4x_format.c)
+    endif()
+    if(USE_ARCH_S12Z)
+        list(APPEND _cdisasm_sources src/s12z/cdisasm_s12z_format.c)
+    endif()
+    if(USE_ARCH_OR1K)
+        list(APPEND _cdisasm_sources src/or1k/cdisasm_or1k_format.c)
+    endif()
+    if(USE_ARCH_MICROBLAZE)
+        list(APPEND _cdisasm_sources src/microblaze/cdisasm_microblaze_format.c)
+    endif()
+    if(USE_ARCH_M32C)
+        list(APPEND _cdisasm_sources src/m32c/cdisasm_m32c_format.c)
+    endif()
+    if(USE_ARCH_CSKY)
+        list(APPEND _cdisasm_sources src/csky/cdisasm_csky_format.c)
+    endif()
+    if(USE_ARCH_ARC)
+        list(APPEND _cdisasm_sources src/arc/cdisasm_arc_format.c)
     endif()
     if(USE_ARCH_Z8000)
         list(APPEND _cdisasm_sources src/z8000/cdisasm_z8000_format.c)
@@ -865,6 +975,76 @@ if(CDISASM_VERIFY_GENERATED)
             COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py" --check
             COMMENT "Checking the generated IA64 descriptor tables"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_XGATE)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_xgate.py" --check
+            COMMENT "Checking the generated XGATE form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_TIC6X)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_tic6x.py" --check
+            COMMENT "Checking the generated TMS320C6000 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_TIC54X)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_tic54x.py" --check
+            COMMENT "Checking the generated TMS320C54x form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_TIC4X)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_tic4x.py" --check
+            COMMENT "Checking the generated TMS320C3x/C4x form tables"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_S12Z)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_s12z.py" --check
+            COMMENT "Checking the generated S12Z form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_OR1K)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_or1k.py" --check
+            COMMENT "Checking the generated OpenRISC 1000 form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_MICROBLAZE)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_microblaze.py" --check
+            COMMENT "Checking the generated MicroBlaze form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_M32C)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_m32c.py" --check
+            COMMENT "Checking the generated M16C / M32C form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_CSKY)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_csky.py" --check
+            COMMENT "Checking the generated C-SKY form table"
+            VERBATIM)
+    endif()
+    if(USE_ARCH_ARC)
+        add_custom_command(TARGET cdisasm_check_generated POST_BUILD
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_arc.py" --check
+            COMMENT "Checking the generated ARC decode tables"
             VERBATIM)
     endif()
     if(USE_ARCH_Z8000)
@@ -1131,6 +1311,56 @@ if(USE_ARCH_IA64)
     add_library(cdisasm_ia64 INTERFACE)
     add_library(cdisasm::cdisasm_ia64 ALIAS cdisasm_ia64)
     target_link_libraries(cdisasm_ia64 INTERFACE cdisasm)
+endif()
+if(USE_ARCH_XGATE)
+    add_library(cdisasm_xgate INTERFACE)
+    add_library(cdisasm::cdisasm_xgate ALIAS cdisasm_xgate)
+    target_link_libraries(cdisasm_xgate INTERFACE cdisasm)
+endif()
+if(USE_ARCH_TIC6X)
+    add_library(cdisasm_tic6x INTERFACE)
+    add_library(cdisasm::cdisasm_tic6x ALIAS cdisasm_tic6x)
+    target_link_libraries(cdisasm_tic6x INTERFACE cdisasm)
+endif()
+if(USE_ARCH_TIC54X)
+    add_library(cdisasm_tic54x INTERFACE)
+    add_library(cdisasm::cdisasm_tic54x ALIAS cdisasm_tic54x)
+    target_link_libraries(cdisasm_tic54x INTERFACE cdisasm)
+endif()
+if(USE_ARCH_TIC4X)
+    add_library(cdisasm_tic4x INTERFACE)
+    add_library(cdisasm::cdisasm_tic4x ALIAS cdisasm_tic4x)
+    target_link_libraries(cdisasm_tic4x INTERFACE cdisasm)
+endif()
+if(USE_ARCH_S12Z)
+    add_library(cdisasm_s12z INTERFACE)
+    add_library(cdisasm::cdisasm_s12z ALIAS cdisasm_s12z)
+    target_link_libraries(cdisasm_s12z INTERFACE cdisasm)
+endif()
+if(USE_ARCH_OR1K)
+    add_library(cdisasm_or1k INTERFACE)
+    add_library(cdisasm::cdisasm_or1k ALIAS cdisasm_or1k)
+    target_link_libraries(cdisasm_or1k INTERFACE cdisasm)
+endif()
+if(USE_ARCH_MICROBLAZE)
+    add_library(cdisasm_microblaze INTERFACE)
+    add_library(cdisasm::cdisasm_microblaze ALIAS cdisasm_microblaze)
+    target_link_libraries(cdisasm_microblaze INTERFACE cdisasm)
+endif()
+if(USE_ARCH_M32C)
+    add_library(cdisasm_m32c INTERFACE)
+    add_library(cdisasm::cdisasm_m32c ALIAS cdisasm_m32c)
+    target_link_libraries(cdisasm_m32c INTERFACE cdisasm)
+endif()
+if(USE_ARCH_CSKY)
+    add_library(cdisasm_csky INTERFACE)
+    add_library(cdisasm::cdisasm_csky ALIAS cdisasm_csky)
+    target_link_libraries(cdisasm_csky INTERFACE cdisasm)
+endif()
+if(USE_ARCH_ARC)
+    add_library(cdisasm_arc INTERFACE)
+    add_library(cdisasm::cdisasm_arc ALIAS cdisasm_arc)
+    target_link_libraries(cdisasm_arc INTERFACE cdisasm)
 endif()
 if(USE_ARCH_Z8000)
     add_library(cdisasm_z8000 INTERFACE)
@@ -8125,6 +8355,263 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_Z8000 AND CDISASM_EFFECTIVE
     endif()
 endif()
 
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_ARC AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_arc_tests tests/test_arc.c)
+    target_compile_features(cdisasm_arc_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_arc_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_arc_tests COMMAND cdisasm_arc_tests)
+    set_tests_properties(cdisasm_arc_tests PROPERTIES LABELS "arc")
+    add_executable(cdisasm_arc_sweep tools/validation/arc_sweep.c)
+    target_compile_features(cdisasm_arc_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_arc_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils, run as a black box)
+    # when an objdump / objcopy pair with the ARC machines is found.
+    find_program(CDISASM_ARC_OBJDUMP NAMES all-objdump arc-elf-objdump PATHS "$ENV{HOME}/.cache/binutils-oracle/install/bin"
+                 DOC "GNU objdump with ARC support (ARC oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_ARC_OBJDUMP AND Python3_EXECUTABLE)
+        get_filename_component(_cdisasm_arc_bin "${CDISASM_ARC_OBJDUMP}" DIRECTORY)
+        execute_process(COMMAND "${CDISASM_ARC_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_arc_objdump_help ERROR_QUIET)
+        if(_cdisasm_arc_objdump_help MATCHES "ARCv2" AND EXISTS "${_cdisasm_arc_bin}/all-objcopy")
+            add_test(NAME cdisasm_arc_objdump_differential
+                COMMAND "${CMAKE_COMMAND}" -E env "ARC_BINUTILS_BIN=${_cdisasm_arc_bin}" "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/arc_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_arc_sweep>" --strict --examples 5 --tails 1 --random 30000 --per-form 4)
+            set_tests_properties(cdisasm_arc_objdump_differential PROPERTIES LABELS "arc;oracle" TIMEOUT 3600)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_CSKY AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_csky_tests tests/test_csky.c)
+    target_compile_features(cdisasm_csky_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_csky_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_csky_tests COMMAND cdisasm_csky_tests)
+    set_tests_properties(cdisasm_csky_tests PROPERTIES LABELS "csky")
+    add_executable(cdisasm_csky_sweep tools/validation/csky_sweep.c)
+    target_compile_features(cdisasm_csky_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_csky_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' C-SKY disassembler,
+    # run as a black box) when an objdump that knows csky is found.
+    find_program(CDISASM_CSKY_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with C-SKY support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_CSKY_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_CSKY_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_csky_objdump_help ERROR_QUIET)
+        if(_cdisasm_csky_objdump_help MATCHES "elf32-csky")
+            add_test(NAME cdisasm_csky_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/csky_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_csky_sweep>" --objdump "${CDISASM_CSKY_OBJDUMP}" --quick
+                    --work "${CMAKE_CURRENT_BINARY_DIR}/csky_objdump_diff")
+            set_tests_properties(cdisasm_csky_objdump_differential PROPERTIES LABELS "csky;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M32C AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_m32c_tests tests/test_m32c.c)
+    target_compile_features(cdisasm_m32c_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_m32c_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_m32c_tests COMMAND cdisasm_m32c_tests)
+    set_tests_properties(cdisasm_m32c_tests PROPERTIES LABELS "m32c")
+    add_executable(cdisasm_m32c_sweep tools/validation/m32c_sweep.c)
+    target_compile_features(cdisasm_m32c_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_m32c_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' M16C / M32C disassembler,
+    # run as a black box) when an objdump that knows m32c is found.
+    find_program(CDISASM_M32C_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with M32C support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_M32C_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_M32C_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_m32c_objdump_help ERROR_QUIET)
+        if(_cdisasm_m32c_objdump_help MATCHES "m32c")
+            foreach(_cdisasm_m32c_cpu m16c m32c)
+                add_test(NAME cdisasm_${_cdisasm_m32c_cpu}_objdump_differential
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m32c_objdump_diff.py"
+                        --sweep "$<TARGET_FILE:cdisasm_m32c_sweep>" --objdump "${CDISASM_M32C_OBJDUMP}" --cpu ${_cdisasm_m32c_cpu}
+                        --tails 1 --random 20000 --examples 5)
+                set_tests_properties(cdisasm_${_cdisasm_m32c_cpu}_objdump_differential PROPERTIES LABELS "m32c;oracle" TIMEOUT 1800)
+            endforeach()
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_MICROBLAZE AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_microblaze_tests tests/test_microblaze.c)
+    target_compile_features(cdisasm_microblaze_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_microblaze_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_microblaze_tests COMMAND cdisasm_microblaze_tests)
+    set_tests_properties(cdisasm_microblaze_tests PROPERTIES LABELS "microblaze")
+    add_executable(cdisasm_microblaze_sweep tools/validation/microblaze_sweep.c)
+    target_compile_features(cdisasm_microblaze_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_microblaze_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' MicroBlaze disassembler,
+    # run as a black box) when an objdump that knows MicroBlaze is found.
+    find_program(CDISASM_MICROBLAZE_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with MicroBlaze support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_MICROBLAZE_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_MICROBLAZE_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_microblaze_objdump_help ERROR_QUIET)
+        if(_cdisasm_microblaze_objdump_help MATCHES "MicroBlaze")
+            add_test(NAME cdisasm_microblaze_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/microblaze_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_microblaze_sweep>" --objdump "${CDISASM_MICROBLAZE_OBJDUMP}" --random 20000)
+            set_tests_properties(cdisasm_microblaze_objdump_differential PROPERTIES LABELS "microblaze;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_OR1K AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_or1k_tests tests/test_or1k.c)
+    target_compile_features(cdisasm_or1k_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_or1k_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_or1k_tests COMMAND cdisasm_or1k_tests)
+    set_tests_properties(cdisasm_or1k_tests PROPERTIES LABELS "or1k")
+    add_executable(cdisasm_or1k_sweep tools/validation/or1k_sweep.c)
+    target_compile_features(cdisasm_or1k_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_or1k_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' or1k disassembler,
+    # run as a black box) when an objdump that knows or1knd is found.
+    find_program(CDISASM_OR1K_OBJDUMP NAMES all-objdump or1k-elf-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with OpenRISC support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_OR1K_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_OR1K_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_or1k_objdump_help ERROR_QUIET)
+        if(_cdisasm_or1k_objdump_help MATCHES "or1knd")
+            add_test(NAME cdisasm_or1k_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/or1k_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_or1k_sweep>" --objdump "${CDISASM_OR1K_OBJDUMP}" --random 20000)
+            set_tests_properties(cdisasm_or1k_objdump_differential PROPERTIES LABELS "or1k;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_S12Z AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_s12z_tests tests/test_s12z.c)
+    target_compile_features(cdisasm_s12z_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_s12z_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_s12z_tests COMMAND cdisasm_s12z_tests)
+    set_tests_properties(cdisasm_s12z_tests PROPERTIES LABELS "s12z")
+    add_executable(cdisasm_s12z_sweep tools/validation/s12z_sweep.c)
+    target_compile_features(cdisasm_s12z_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_s12z_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' S12Z disassembler,
+    # run as a black box) when an objdump that knows s12z is found.
+    find_program(CDISASM_S12Z_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with S12Z support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_S12Z_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_S12Z_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_s12z_objdump_help ERROR_QUIET)
+        if(_cdisasm_s12z_objdump_help MATCHES "s12z")
+            add_test(NAME cdisasm_s12z_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/s12z_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_s12z_sweep>" --objdump "${CDISASM_S12Z_OBJDUMP}" --samples 3 --random 50000 --strict)
+            set_tests_properties(cdisasm_s12z_objdump_differential PROPERTIES LABELS "s12z;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_TIC4X AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_tic4x_tests tests/test_tic4x.c)
+    target_compile_features(cdisasm_tic4x_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_tic4x_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_tic4x_tests COMMAND cdisasm_tic4x_tests)
+    set_tests_properties(cdisasm_tic4x_tests PROPERTIES LABELS "tic4x")
+    add_executable(cdisasm_tic4x_sweep tools/validation/tic4x_sweep.c)
+    target_compile_features(cdisasm_tic4x_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_tic4x_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' C3x/C4x and C30
+    # disassemblers, run as black boxes) when an objdump that knows
+    # tms320c4x is found.
+    find_program(CDISASM_TIC4X_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with TMS320C3x/C4x support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_TIC4X_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_TIC4X_OBJDUMP}" -i OUTPUT_VARIABLE _cdisasm_tic4x_objdump_info ERROR_QUIET)
+        if(_cdisasm_tic4x_objdump_info MATCHES "tms320c4x")
+            add_test(NAME cdisasm_tic4x_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/tic4x_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_tic4x_sweep>" --objdump "${CDISASM_TIC4X_OBJDUMP}" --structured 1 --random 20000)
+            set_tests_properties(cdisasm_tic4x_objdump_differential PROPERTIES LABELS "tic4x;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_TIC54X AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_tic54x_tests tests/test_tic54x.c)
+    target_compile_features(cdisasm_tic54x_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_tic54x_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_tic54x_tests COMMAND cdisasm_tic54x_tests)
+    set_tests_properties(cdisasm_tic54x_tests PROPERTIES LABELS "tic54x")
+    add_executable(cdisasm_tic54x_sweep tools/validation/tic54x_sweep.c)
+    target_compile_features(cdisasm_tic54x_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_tic54x_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' C54x disassembler,
+    # run as a black box) when an objdump that knows tms320c54x is found.
+    find_program(CDISASM_TIC54X_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with TMS320C54x support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_TIC54X_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_TIC54X_OBJDUMP}" -i OUTPUT_VARIABLE _cdisasm_tic54x_objdump_info ERROR_QUIET)
+        if(_cdisasm_tic54x_objdump_info MATCHES "tms320c54x")
+            add_test(NAME cdisasm_tic54x_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/tic54x_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_tic54x_sweep>" --objdump "${CDISASM_TIC54X_OBJDUMP}" --samples 2 --random 20000)
+            set_tests_properties(cdisasm_tic54x_objdump_differential PROPERTIES LABELS "tic54x;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_TIC6X AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_tic6x_tests tests/test_tic6x.c)
+    target_compile_features(cdisasm_tic6x_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_tic6x_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_tic6x_tests COMMAND cdisasm_tic6x_tests)
+    set_tests_properties(cdisasm_tic6x_tests PROPERTIES LABELS "tic6x")
+    add_executable(cdisasm_tic6x_sweep tools/validation/tic6x_sweep.c)
+    target_compile_features(cdisasm_tic6x_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_tic6x_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' TMS320C6000 disassembler,
+    # run as a black box) when an objdump that knows tic6x is found.
+    find_program(CDISASM_TIC6X_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with TMS320C6000 support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_TIC6X_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_TIC6X_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_tic6x_objdump_help ERROR_QUIET)
+        if(_cdisasm_tic6x_objdump_help MATCHES "tic6x")
+            add_test(NAME cdisasm_tic6x_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/tic6x_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_tic6x_sweep>" --objdump "${CDISASM_TIC6X_OBJDUMP}" --random 40000 --packets 4000 --compact 4 --lookback 200)
+            set_tests_properties(cdisasm_tic6x_objdump_differential PROPERTIES LABELS "tic6x;oracle" TIMEOUT 1200)
+        endif()
+    endif()
+endif()
+
+if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_XGATE AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    add_executable(cdisasm_xgate_tests tests/test_xgate.c)
+    target_compile_features(cdisasm_xgate_tests PRIVATE c_std_11)
+    target_link_libraries(cdisasm_xgate_tests PRIVATE cdisasm)
+    add_test(NAME cdisasm_xgate_tests COMMAND cdisasm_xgate_tests)
+    set_tests_properties(cdisasm_xgate_tests PROPERTIES LABELS "xgate")
+    add_executable(cdisasm_xgate_sweep tools/validation/xgate_sweep.c)
+    target_compile_features(cdisasm_xgate_sweep PRIVATE c_std_11)
+    target_link_libraries(cdisasm_xgate_sweep PRIVATE cdisasm)
+    # Differential check against GNU objdump (binutils' XGATE disassembler,
+    # run as a black box) when an objdump that knows xgate is found.
+    find_program(CDISASM_XGATE_OBJDUMP NAMES all-objdump objdump
+        HINTS "$ENV{HOME}/.cache/binutils-oracle/install/bin" DOC "objdump with XGATE support (oracle test)")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(CDISASM_XGATE_OBJDUMP AND Python3_EXECUTABLE)
+        execute_process(COMMAND "${CDISASM_XGATE_OBJDUMP}" --help OUTPUT_VARIABLE _cdisasm_xgate_objdump_help ERROR_QUIET)
+        if(_cdisasm_xgate_objdump_help MATCHES "xgate")
+            add_test(NAME cdisasm_xgate_objdump_differential
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/xgate_objdump_diff.py"
+                    --sweep "$<TARGET_FILE:cdisasm_xgate_sweep>" --objdump "${CDISASM_XGATE_OBJDUMP}" --random 65536 --strict)
+            set_tests_properties(cdisasm_xgate_objdump_differential PROPERTIES LABELS "xgate;oracle" TIMEOUT 600)
+        endif()
+    endif()
+endif()
+
 if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_MIPS)
     if(_cdisasm_has_tools AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
         add_executable(cdisasm_mips_random_probe tools/validation/mips_random_probe.c)
@@ -8232,6 +8719,46 @@ endif()
 if(USE_ARCH_IA64)
     list(APPEND _cdisasm_install_targets cdisasm_ia64)
     list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_ia64.h)
+endif()
+if(USE_ARCH_XGATE)
+    list(APPEND _cdisasm_install_targets cdisasm_xgate)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_xgate.h)
+endif()
+if(USE_ARCH_TIC6X)
+    list(APPEND _cdisasm_install_targets cdisasm_tic6x)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_tic6x.h)
+endif()
+if(USE_ARCH_TIC54X)
+    list(APPEND _cdisasm_install_targets cdisasm_tic54x)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_tic54x.h)
+endif()
+if(USE_ARCH_TIC4X)
+    list(APPEND _cdisasm_install_targets cdisasm_tic4x)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_tic4x.h)
+endif()
+if(USE_ARCH_S12Z)
+    list(APPEND _cdisasm_install_targets cdisasm_s12z)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_s12z.h)
+endif()
+if(USE_ARCH_OR1K)
+    list(APPEND _cdisasm_install_targets cdisasm_or1k)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_or1k.h)
+endif()
+if(USE_ARCH_MICROBLAZE)
+    list(APPEND _cdisasm_install_targets cdisasm_microblaze)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_microblaze.h)
+endif()
+if(USE_ARCH_M32C)
+    list(APPEND _cdisasm_install_targets cdisasm_m32c)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_m32c.h)
+endif()
+if(USE_ARCH_CSKY)
+    list(APPEND _cdisasm_install_targets cdisasm_csky)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_csky.h)
+endif()
+if(USE_ARCH_ARC)
+    list(APPEND _cdisasm_install_targets cdisasm_arc)
+    list(APPEND _cdisasm_public_headers include/cdisasm/cdisasm_arc.h)
 endif()
 if(USE_ARCH_Z8000)
     list(APPEND _cdisasm_install_targets cdisasm_z8000)

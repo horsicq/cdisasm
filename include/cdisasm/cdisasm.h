@@ -39,6 +39,36 @@
 #if USE_ARCH_IA64
 #include "cdisasm_ia64.h"
 #endif
+#if USE_ARCH_XGATE
+#include "cdisasm_xgate.h"
+#endif
+#if USE_ARCH_TIC6X
+#include "cdisasm_tic6x.h"
+#endif
+#if USE_ARCH_TIC54X
+#include "cdisasm_tic54x.h"
+#endif
+#if USE_ARCH_TIC4X
+#include "cdisasm_tic4x.h"
+#endif
+#if USE_ARCH_S12Z
+#include "cdisasm_s12z.h"
+#endif
+#if USE_ARCH_OR1K
+#include "cdisasm_or1k.h"
+#endif
+#if USE_ARCH_MICROBLAZE
+#include "cdisasm_microblaze.h"
+#endif
+#if USE_ARCH_M32C
+#include "cdisasm_m32c.h"
+#endif
+#if USE_ARCH_CSKY
+#include "cdisasm_csky.h"
+#endif
+#if USE_ARCH_ARC
+#include "cdisasm_arc.h"
+#endif
 #if USE_ARCH_Z8000
 #include "cdisasm_z8000.h"
 #endif

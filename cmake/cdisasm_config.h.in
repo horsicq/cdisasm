@@ -11,6 +11,16 @@
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_Z80
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_M680X
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_IA64
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_XGATE
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_TIC6X
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_TIC54X
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_TIC4X
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_S12Z
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_OR1K
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_MICROBLAZE
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_M32C
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_CSKY
+#cmakedefine01 CDISASM_CONFIG_USE_ARCH_ARC
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_Z8000
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_XTENSA
 #cmakedefine01 CDISASM_CONFIG_USE_ARCH_XCORE
@@ -118,6 +128,76 @@
 #  endif
 #else
 #  define USE_ARCH_IA64 CDISASM_CONFIG_USE_ARCH_IA64
+#endif
+#if defined(USE_ARCH_XGATE)
+#  if USE_ARCH_XGATE != CDISASM_CONFIG_USE_ARCH_XGATE
+#    error "USE_ARCH_XGATE conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_XGATE CDISASM_CONFIG_USE_ARCH_XGATE
+#endif
+#if defined(USE_ARCH_TIC6X)
+#  if USE_ARCH_TIC6X != CDISASM_CONFIG_USE_ARCH_TIC6X
+#    error "USE_ARCH_TIC6X conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_TIC6X CDISASM_CONFIG_USE_ARCH_TIC6X
+#endif
+#if defined(USE_ARCH_TIC54X)
+#  if USE_ARCH_TIC54X != CDISASM_CONFIG_USE_ARCH_TIC54X
+#    error "USE_ARCH_TIC54X conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_TIC54X CDISASM_CONFIG_USE_ARCH_TIC54X
+#endif
+#if defined(USE_ARCH_TIC4X)
+#  if USE_ARCH_TIC4X != CDISASM_CONFIG_USE_ARCH_TIC4X
+#    error "USE_ARCH_TIC4X conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_TIC4X CDISASM_CONFIG_USE_ARCH_TIC4X
+#endif
+#if defined(USE_ARCH_S12Z)
+#  if USE_ARCH_S12Z != CDISASM_CONFIG_USE_ARCH_S12Z
+#    error "USE_ARCH_S12Z conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_S12Z CDISASM_CONFIG_USE_ARCH_S12Z
+#endif
+#if defined(USE_ARCH_OR1K)
+#  if USE_ARCH_OR1K != CDISASM_CONFIG_USE_ARCH_OR1K
+#    error "USE_ARCH_OR1K conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_OR1K CDISASM_CONFIG_USE_ARCH_OR1K
+#endif
+#if defined(USE_ARCH_MICROBLAZE)
+#  if USE_ARCH_MICROBLAZE != CDISASM_CONFIG_USE_ARCH_MICROBLAZE
+#    error "USE_ARCH_MICROBLAZE conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_MICROBLAZE CDISASM_CONFIG_USE_ARCH_MICROBLAZE
+#endif
+#if defined(USE_ARCH_M32C)
+#  if USE_ARCH_M32C != CDISASM_CONFIG_USE_ARCH_M32C
+#    error "USE_ARCH_M32C conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_M32C CDISASM_CONFIG_USE_ARCH_M32C
+#endif
+#if defined(USE_ARCH_CSKY)
+#  if USE_ARCH_CSKY != CDISASM_CONFIG_USE_ARCH_CSKY
+#    error "USE_ARCH_CSKY conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_CSKY CDISASM_CONFIG_USE_ARCH_CSKY
+#endif
+#if defined(USE_ARCH_ARC)
+#  if USE_ARCH_ARC != CDISASM_CONFIG_USE_ARCH_ARC
+#    error "USE_ARCH_ARC conflicts with the configured cdisasm library"
+#  endif
+#else
+#  define USE_ARCH_ARC CDISASM_CONFIG_USE_ARCH_ARC
 #endif
 #if defined(USE_ARCH_Z8000)
 #  if USE_ARCH_Z8000 != CDISASM_CONFIG_USE_ARCH_Z8000

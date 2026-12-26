@@ -98,7 +98,7 @@ typedef cdisasm_cpu_id cdisasm_arc_cpu_id;
 #define CDISASM_ARC_FLAG_BRANCH 0x01u
 #define CDISASM_ARC_FLAG_CONDITIONAL 0x02u
 #define CDISASM_ARC_FLAG_CALL 0x04u
-#define CDISASM_ARC_FLAG_RETURN 0x08u   /* j [blink], rtie, ... */
+#define CDISASM_ARC_FLAG_RETURN 0x08u   /* j [blink], j [ilink], leave_s [..,pcl], rtie */
 #define CDISASM_ARC_FLAG_INDIRECT 0x10u /* target in a register */
 #define CDISASM_ARC_FLAG_LOOP 0x20u     /* lp: zero-overhead loop set-up */
 #define CDISASM_ARC_FLAG_TRAP 0x40u

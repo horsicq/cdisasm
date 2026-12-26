@@ -451,13 +451,18 @@ static uint32_t arc_fill(const arc_input *in, uint32_t column, uint32_t form_id,
             ins->branch_target = ins->comment;
             ins->flags |= CDISASM_ARC_FLAG_TARGET;
         } else if (ins->operand_count && !(ins->flags & CDISASM_ARC_FLAG_LOOP)) {
+            /* A jump (j, jcc, j_s, not jl, bi or bih) through a link register is a return: blink (r31), the
+             * interrupt link register ilink (r29: ilink1 of ARCompact, ilink of ARCv2) and, on ARCompact only,
+             * r30 (ilink2; objdump prints r30, and on ARCv2 it is a general register). */
+            int jump = arc_strings[t->name][0] == 'j' && !(ins->flags & CDISASM_ARC_FLAG_CALL);
+            int compact = in->space == CDISASM_ARC_SPACE_CW || in->space == CDISASM_ARC_SPACE_CH;
             if (op->type == CDISASM_ARC_OP_REG || op->type == CDISASM_ARC_OP_ZERO) {
                 ins->flags |= CDISASM_ARC_FLAG_INDIRECT;
-                if (op->type == CDISASM_ARC_OP_REG && op->value == 31 && !(ins->flags & CDISASM_ARC_FLAG_CALL)) ins->flags |= CDISASM_ARC_FLAG_RETURN;
+                if (jump && op->type == CDISASM_ARC_OP_REG && (op->value == 31 || op->value == 29 || (compact && op->value == 30))) ins->flags |= CDISASM_ARC_FLAG_RETURN;
             } else if (op->type == CDISASM_ARC_OP_TEXT) {
                 const char *s = arc_strings[op->text];
                 ins->flags |= CDISASM_ARC_FLAG_INDIRECT;
-                if (!strcmp(s, "blink") && !(ins->flags & CDISASM_ARC_FLAG_CALL)) ins->flags |= CDISASM_ARC_FLAG_RETURN;
+                if (jump && (!strcmp(s, "blink") || !strcmp(s, "ilink") || (compact && !strcmp(s, "r30")))) ins->flags |= CDISASM_ARC_FLAG_RETURN;
             } else if (!strncmp(arc_strings[t->name], "jli", 3) || !strncmp(arc_strings[t->name], "ei", 2)) {
                 ins->flags |= CDISASM_ARC_FLAG_INDIRECT; /* index into the JLI / EI table */
             } else if ((op->type == CDISASM_ARC_OP_IMM || op->type == CDISASM_ARC_OP_LIMM) && ins->operand_count == 1u) {
