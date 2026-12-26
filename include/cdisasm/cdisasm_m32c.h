@@ -62,9 +62,9 @@ typedef cdisasm_cpu_id cdisasm_m32c_cpu_id;
 #define CDISASM_M32C_SIZE_B 0u
 #define CDISASM_M32C_SIZE_W 1u
 #define CDISASM_M32C_SIZE_L 2u
-#define CDISASM_M32C_SIZE_A 3u /* address: r2r0 / r3r1 / a1a0 (M16C jmpi.a, jsri.a) */
-#define CDISASM_M32C_SIZE_JW 4u /* W with dsp:20[a0] / dsp:20[a1] in place of dsp:16 (M16C jmpi.w, jsri.w) */
-#define CDISASM_M32C_SIZE_JA 5u /* A with dsp:20[a0] / dsp:20[a1] */
+#define CDISASM_M32C_SIZE_A 3u /* address: r2r0 / r3r1 / a1a0 (M16C jmpi.a) */
+#define CDISASM_M32C_SIZE_JW 4u /* W with dsp:20[a0] / dsp:20[a1] in place of dsp:16 (M16C jsri.w; jmpi.w keeps dsp:16) */
+#define CDISASM_M32C_SIZE_JA 5u /* A with dsp:20[a0] / dsp:20[a1] (M16C jsri.a; jmpi.a keeps dsp:16) */
 #define CDISASM_M32C_SIZE_COUNT 6u
 
 #define CDISASM_M32C_IMM_SIGNED 0u   /* #-31 */

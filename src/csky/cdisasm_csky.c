@@ -193,16 +193,13 @@ int64_t CDISASM_CALL cdisasm_csky_spec_value(const cdisasm_csky_spec *spec, uint
     return (int64_t)(int32_t)(uint32_t)v;
 }
 
+/* the class of the general registers ("r"); no cached state: decoding is thread-safe */
 static uint32_t csky_general_class(void)
 {
-    static uint32_t cached = 0xFFFFFFFFu;
-    if (cached == 0xFFFFFFFFu) {
-        uint32_t i, found = CDISASM_CSKY_CLASS_COUNT;
-        for (i = 0; i < CDISASM_CSKY_CLASS_COUNT; ++i)
-            if (csky_classes[i][0] == 'r' && !csky_classes[i][1]) found = i;
-        cached = found;
-    }
-    return cached;
+    uint32_t i;
+    for (i = 0; i < CDISASM_CSKY_CLASS_COUNT; ++i)
+        if (csky_classes[i][0] == 'r' && !csky_classes[i][1]) return i;
+    return CDISASM_CSKY_CLASS_COUNT;
 }
 
 static int csky_ends(const char *text, const char *end)
@@ -216,7 +213,7 @@ uint32_t CDISASM_CALL cdisasm_csky_decode_bits(cdisasm_csky_cpu_id cpu_id, uint6
 {
     const csky_cpu *cpu = csky_cpu_of(cpu_id);
     const cdisasm_csky_form *form;
-    uint32_t id, i, n = 0;
+    uint32_t id, i, n = 0, general = csky_general_class();
     if (!in) return 0;
     memset(in, 0, sizeof(*in));
     if (!cpu) return 0;
@@ -239,7 +236,7 @@ uint32_t CDISASM_CALL cdisasm_csky_decode_bits(cdisasm_csky_cpu_id cpu_id, uint6
                 op->type = CDISASM_CSKY_OP_REG;
                 op->reg_class = spec->reg_class;
                 op->value = v;
-                if (spec->reg_class == csky_general_class() && (v < 0 || v > 31 || !((cpu->registers >> v) & 1u))) op->flags |= CDISASM_CSKY_OPF_UNKNOWN_REGISTER;
+                if (spec->reg_class == general && (v < 0 || v > 31 || !((cpu->registers >> v) & 1u))) op->flags |= CDISASM_CSKY_OPF_UNKNOWN_REGISTER;
                 break;
             case CDISASM_CSKY_OPK_DEC:
             case CDISASM_CSKY_OPK_HEX:

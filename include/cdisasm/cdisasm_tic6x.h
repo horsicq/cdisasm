@@ -181,13 +181,14 @@ typedef cdisasm_cpu_id cdisasm_tic6x_cpu_id;
 #define CDISASM_TIC6X_FORM_STORE 0x10u
 #define CDISASM_TIC6X_FORM_SPLOOP 0x20u
 #define CDISASM_TIC6X_FORM_COMPACT 0x40u
+#define CDISASM_TIC6X_FORM_CONDITIONAL 0x80u /* bdec, bpos: taken or not by the value of the register operand */
 
 /* Slot flags: the form flags, plus */
 #define CDISASM_TIC6X_SLOT_PARALLEL 0x100u      /* p-bit: the next instruction runs in parallel with this one */
 #define CDISASM_TIC6X_SLOT_PARALLEL_PREV 0x200u /* runs in parallel with the previous instruction ("|| ") */
 #define CDISASM_TIC6X_SLOT_PROTECTED 0x400u     /* the packet's header has PROT set (objdump appends " || nop 5") */
-#define CDISASM_TIC6X_SLOT_CONDITIONAL 0x800u
-#define CDISASM_TIC6X_SLOT_RETURN 0x1000u       /* b b3 */
+#define CDISASM_TIC6X_SLOT_CONDITIONAL 0x800u   /* has a condition, or the form is CDISASM_TIC6X_FORM_CONDITIONAL */
+#define CDISASM_TIC6X_SLOT_RETURN 0x1000u       /* b b3, b irp, b nrp (without a condition) */
 
 /* Instruction flags. */
 #define CDISASM_TIC6X_INSN_PAIR 0x1u   /* two compact slots */

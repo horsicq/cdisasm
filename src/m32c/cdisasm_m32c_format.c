@@ -11,6 +11,12 @@ static const char *m32c_reg(uint32_t reg)
     return name ? name : "?";
 }
 
+/* operand_count of a decoded instruction; a damaged structure must not make the formatter read past operand[] */
+static uint32_t m32c_operand_count(const cdisasm_m32c_instruction *in)
+{
+    return in->operand_count < CDISASM_M32C_MAX_OPERANDS ? in->operand_count : CDISASM_M32C_MAX_OPERANDS;
+}
+
 static size_t m32c_operand_text(const cdisasm_m32c_operand *op, const cdisasm_m32c_operand *next, char *text, size_t capacity)
 {
     char t[96], bit[24] = "";
@@ -53,8 +59,12 @@ static size_t m32c_operand_text(const cdisasm_m32c_operand *op, const cdisasm_m3
         case CDISASM_M32C_AM_FLAG: snprintf(t, sizeof(t), "%c", "cdzsboiu"[op->value & 7]); break;
         case CDISASM_M32C_AM_REGLIST:
             /* printed from r0 to fb */
+            if (!(s = cdisasm_m32c_reglist_name(op->sub, 0))) { /* not a decoded instruction */
+                snprintf(t, sizeof(t), "?");
+                break;
+            }
             for (i = 0; i < 8u; ++i) {
-                uint32_t b = cdisasm_m32c_reglist_name(op->sub, 0)[0] == 'f' ? 7u - i : i;
+                uint32_t b = s[0] == 'f' ? 7u - i : i;
                 if (!(op->value >> b & 1)) continue;
                 n += (size_t)snprintf(t + n, sizeof(t) - n, "%s%s", n ? "," : "", cdisasm_m32c_reglist_name(op->sub, b));
             }
@@ -68,18 +78,18 @@ static size_t m32c_operand_text(const cdisasm_m32c_operand *op, const cdisasm_m3
 size_t CDISASM_CALL cdisasm_m32c_format_operand(const cdisasm_m32c_instruction *in, uint32_t index, uint32_t options, char *text, size_t capacity)
 {
     (void)options;
-    if (!in || !in->length || index >= in->operand_count) {
+    if (!in || !in->length || index >= m32c_operand_count(in)) {
         if (text && capacity) text[0] = 0;
         return 0;
     }
-    return m32c_operand_text(&in->operand[index], index + 1u < in->operand_count ? &in->operand[index + 1u] : NULL, text, capacity);
+    return m32c_operand_text(&in->operand[index], index + 1u < m32c_operand_count(in) ? &in->operand[index + 1u] : NULL, text, capacity);
 }
 
 size_t CDISASM_CALL cdisasm_m32c_format(const cdisasm_m32c_instruction *in, uint32_t options, char *text, size_t capacity)
 {
     char buffer[256];
     size_t at;
-    uint32_t i, printed = 0;
+    uint32_t i, printed = 0, count;
     const char *name;
     (void)options;
     if (!in || !in->length || !(name = cdisasm_m32c_name(in->name_id))) {
@@ -87,10 +97,11 @@ size_t CDISASM_CALL cdisasm_m32c_format(const cdisasm_m32c_instruction *in, uint
         return 0;
     }
     at = (size_t)snprintf(buffer, sizeof(buffer), "%s", name);
-    for (i = 0; i < in->operand_count; ++i) {
+    count = m32c_operand_count(in);
+    for (i = 0; i < count; ++i) {
         char t[104];
         if (in->operand[i].mode == CDISASM_M32C_AM_NONE) continue; /* KEY */
-        m32c_operand_text(&in->operand[i], i + 1u < in->operand_count ? &in->operand[i + 1u] : NULL, t, sizeof(t));
+        m32c_operand_text(&in->operand[i], i + 1u < count ? &in->operand[i + 1u] : NULL, t, sizeof(t));
         if (!t[0]) continue; /* an empty register list */
         at += (size_t)snprintf(buffer + at, sizeof(buffer) - at, "%s%s", printed ? "," : " ", t);
         ++printed;

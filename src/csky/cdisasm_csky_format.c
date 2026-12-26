@@ -30,7 +30,7 @@ static size_t csky_operand_text(const cdisasm_csky_instruction *in, const cdisas
         }
         case CDISASM_CSKY_OP_IMM:
             if (!(op->flags & CDISASM_CSKY_OPF_HEX)) n = snprintf(text, capacity, "%lld", (long long)op->value);
-            else if (op->value < 0) n = snprintf(text, capacity, "-0x%llx", (unsigned long long)(-op->value));
+            else if (op->value < 0) n = snprintf(text, capacity, "-0x%llx", (unsigned long long)(UINT64_C(0) - (uint64_t)op->value));
             else n = snprintf(text, capacity, "0x%llx", (unsigned long long)op->value);
             break;
         case CDISASM_CSKY_OP_TARGET: n = snprintf(text, capacity, "0x%x", (unsigned)(uint32_t)op->value); break;
@@ -68,7 +68,7 @@ size_t CDISASM_CALL cdisasm_csky_format_operand(const cdisasm_csky_instruction *
     char tmp[64];
     size_t n;
     (void)options;
-    if (!in || !in->size || index >= in->operand_count) {
+    if (!in || !in->size || index >= in->operand_count || index >= CDISASM_CSKY_MAX_OPERANDS) {
         if (text && capacity) text[0] = 0;
         return 0;
     }
@@ -98,7 +98,7 @@ size_t CDISASM_CALL cdisasm_csky_format(const cdisasm_csky_instruction *in, uint
                 buffer[at++] = *tpl;
                 continue;
             }
-            if (next < in->operand_count) at += csky_operand_text(in, &in->operand[next], buffer + at, sizeof(buffer) - at);
+            if (next < in->operand_count && next < CDISASM_CSKY_MAX_OPERANDS) at += csky_operand_text(in, &in->operand[next], buffer + at, sizeof(buffer) - at);
             ++next;
             if (at >= sizeof(buffer)) at = sizeof(buffer) - 1;
         }

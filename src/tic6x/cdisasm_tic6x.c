@@ -418,7 +418,7 @@ uint32_t CDISASM_CALL cdisasm_tic6x_decode_slot(cdisasm_tic6x_cpu_id cpu_id, uin
         if (form->has_data_side) out.data_side = (uint8_t)(1u + cdisasm_tic6x_side_value(&form->data_side, in));
     }
     out.condition = form->condition == 1u ? (uint8_t)(bits >> 28) : form->condition;
-    if (out.condition) out.flags |= CDISASM_TIC6X_SLOT_CONDITIONAL;
+    if (out.condition || (form->form_flags & CDISASM_TIC6X_FORM_CONDITIONAL)) out.flags |= CDISASM_TIC6X_SLOT_CONDITIONAL;
     for (i = 0; i < form->operand_count; ++i) {
         if (!tic6x_operand(&tic6x_operands[form->operand_first + i], in, mode, field, CDISASM_TIC6X_IS_HEADER(header), address, &out.operand[i])) return 0;
         if (out.operand[i].type == CDISASM_TIC6X_OP_TARGET) out.branch_target = (uint64_t)out.operand[i].value;
@@ -427,6 +427,10 @@ uint32_t CDISASM_CALL cdisasm_tic6x_decode_slot(cdisasm_tic6x_cpu_id cpu_id, uin
         /* as gas: A0 is a condition register from C64x on (not on C67x+), A16..B31 exist on all but C62x and C67x */
         int small = cpu_id == CDISASM_TIC6X_CPU_C62X || cpu_id == CDISASM_TIC6X_CPU_C67X;
         if ((out.condition == CDISASM_TIC6X_COND_A0 || out.condition == CDISASM_TIC6X_COND_NA0) && (small || cpu_id == CDISASM_TIC6X_CPU_C67XP)) return 0;
+        /* as gas: the unsigned constant of CMPGTU and CMPLTU has four bits before the C64x */
+        if ((small || cpu_id == CDISASM_TIC6X_CPU_C67XP) && out.operand[0].type == CDISASM_TIC6X_OP_IMM && out.operand[0].value > 15 &&
+            (!strcmp(tic6x_names[form->name_id], "cmpgtu") || !strcmp(tic6x_names[form->name_id], "cmpltu")))
+            return 0;
         for (i = 0; i < form->operand_count; ++i) {
             const cdisasm_tic6x_operand *op = &out.operand[i];
             if (op->type == CDISASM_TIC6X_OP_CTRL && !(tic6x_ctrls[op->value].cpus & cdisasm_tic6x_cpu_bit(cpu_id))) return 0;
@@ -435,8 +439,10 @@ uint32_t CDISASM_CALL cdisasm_tic6x_decode_slot(cdisasm_tic6x_cpu_id cpu_id, uin
             if (op->type == CDISASM_TIC6X_OP_MEM && (op->flags & CDISASM_TIC6X_OPF_INDEX) && op->index > 15u) return 0;
         }
     }
-    if ((form->form_flags & CDISASM_TIC6X_FORM_INDIRECT) && !(form->form_flags & CDISASM_TIC6X_FORM_CALL) && out.operand[0].type == CDISASM_TIC6X_OP_REG &&
-        out.operand[0].side == 1u && out.operand[0].reg == 3u && !out.condition)
+    /* returns: "b b3", and "b irp" / "b nrp" from an interrupt */
+    if ((form->form_flags & CDISASM_TIC6X_FORM_INDIRECT) && !(form->form_flags & CDISASM_TIC6X_FORM_CALL) && !out.condition &&
+        ((out.operand[0].type == CDISASM_TIC6X_OP_REG && out.operand[0].side == 1u && out.operand[0].reg == 3u) ||
+         out.operand[0].type == CDISASM_TIC6X_OP_CTRL))
         out.flags |= CDISASM_TIC6X_SLOT_RETURN;
     if (CDISASM_TIC6X_IS_HEADER(header) && CDISASM_TIC6X_HEADER_PROT(header)) out.flags |= CDISASM_TIC6X_SLOT_PROTECTED;
     *slot = out;

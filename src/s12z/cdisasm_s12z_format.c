@@ -22,7 +22,7 @@ static void s12z_put(s12z_text *t, const char *s)
 static void s12z_number(s12z_text *t, int64_t value, uint32_t options)
 {
     char b[32];
-    uint64_t mag = value < 0 ? (uint64_t)(-value) : (uint64_t)value;
+    uint64_t mag = value < 0 ? UINT64_C(0) - (uint64_t)value : (uint64_t)value; /* no overflow for INT64_MIN */
     if ((options & CDISASM_S12Z_FORMAT_HEX) && mag >= 10u) snprintf(b, sizeof(b), "%s0x%llx", value < 0 ? "-" : "", (unsigned long long)mag);
     else snprintf(b, sizeof(b), "%lld", (long long)value);
     s12z_put(t, b);
@@ -122,7 +122,8 @@ size_t CDISASM_CALL cdisasm_s12z_format_operand(const cdisasm_s12z_instruction *
                                                char *text, size_t capacity)
 {
     s12z_text t;
-    if (!instruction || !instruction->length || index >= instruction->operand_count) {
+    /* a damaged structure must not make the formatter read past operand[] */
+    if (!instruction || !instruction->length || index >= instruction->operand_count || index >= CDISASM_S12Z_MAX_OPERANDS) {
         if (text && capacity) text[0] = 0;
         return 0;
     }
@@ -151,7 +152,7 @@ size_t CDISASM_CALL cdisasm_s12z_format(const cdisasm_s12z_instruction *instruct
         s12z_put(&t, suffix[instruction->size[0]]);
         if (instruction->size[1] && instruction->size[1] <= CDISASM_S12Z_SIZE_L) s12z_put(&t, suffix[instruction->size[1]]);
     }
-    for (i = 0; i < instruction->operand_count; ++i) {
+    for (i = 0; i < instruction->operand_count && i < CDISASM_S12Z_MAX_OPERANDS; ++i) {
         s12z_put(&t, i ? ", " : " ");
         s12z_operand(&t, instruction, &instruction->operand[i], options);
     }

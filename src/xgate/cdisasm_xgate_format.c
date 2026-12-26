@@ -7,10 +7,11 @@
 
 static size_t xgate_operand(const cdisasm_xgate_instruction *in, const cdisasm_xgate_operand *op, uint32_t options, char *b, size_t cap)
 {
-    const cdisasm_xgate_form *form = &cdisasm_xgate_forms()[in->form_id];
+    /* form_id and operand_count are checked: a damaged structure must not make the formatter read out of bounds */
+    const cdisasm_xgate_form *form = in->form_id < cdisasm_xgate_form_count() ? &cdisasm_xgate_forms()[in->form_id] : NULL;
     uint32_t i, token = 0;
     int n;
-    for (i = 0; i < in->operand_count; ++i)
+    for (i = 0; form && i < in->operand_count && i < CDISASM_XGATE_MAX_OPERANDS; ++i)
         if (op == &in->operand[i]) token = form->token[i];
     switch (op->kind) {
         case CDISASM_XGATE_KIND_REG: n = snprintf(b, cap, "R%u", (unsigned)op->reg); break;
@@ -49,7 +50,7 @@ size_t CDISASM_CALL cdisasm_xgate_format_operand(const cdisasm_xgate_instruction
                                                 char *text, size_t capacity)
 {
     char buffer[32];
-    if (!instruction || !instruction->length || index >= instruction->operand_count) {
+    if (!instruction || !instruction->length || index >= instruction->operand_count || index >= CDISASM_XGATE_MAX_OPERANDS) {
         if (text && capacity) text[0] = 0;
         return 0;
     }
@@ -90,7 +91,7 @@ size_t CDISASM_CALL cdisasm_xgate_format(const cdisasm_xgate_instruction *instru
     name = cdisasm_xgate_name(instruction->name_id);
     n = snprintf(buffer, sizeof(buffer), "%s", name ? name : "?");
     pos = n < 0 ? 0 : (size_t)n;
-    for (i = 0; i < instruction->operand_count && pos + 3u < sizeof(buffer); ++i) {
+    for (i = 0; i < instruction->operand_count && i < CDISASM_XGATE_MAX_OPERANDS && pos + 3u < sizeof(buffer); ++i) {
         buffer[pos++] = i ? ',' : ' ';
         if (i) buffer[pos++] = ' ';
         pos += xgate_operand(instruction, &instruction->operand[i], options, buffer + pos, sizeof(buffer) - pos);
