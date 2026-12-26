@@ -38,7 +38,7 @@ static size_t tic4x_operand_text(const cdisasm_tic4x_instruction *in, const cdis
         case CDISASM_TIC4X_OP_DIRECT: n = snprintf(text, capacity, "@0x%x", (unsigned)in->data_page << 16 | ((unsigned)op->value & 0xFFFFu)); break;
         case CDISASM_TIC4X_OP_INDIRECT: n = tic4x_indirect_text(op, text, capacity); break;
         case CDISASM_TIC4X_OP_IMM: n = snprintf(text, capacity, "%d", (int)op->value); break;
-        case CDISASM_TIC4X_OP_FLOAT: n = snprintf(text, capacity, "%f", cdisasm_tic4x_short_float((uint32_t)op->value)); break;
+        case CDISASM_TIC4X_OP_FLOAT: n = cdisasm_tic4x_short_float_text((uint32_t)op->value, text, capacity); break;
         case CDISASM_TIC4X_OP_ADDRESS: n = snprintf(text, capacity, "0x%x", (unsigned)op->value); break;
         default: n = snprintf(text, capacity, "?"); break;
     }

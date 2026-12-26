@@ -338,7 +338,8 @@ CDISASM_API int CDISASM_CALL cdisasm_tic4x_data_page_update(uint32_t word, uint1
 /* Formatting (USE_DISASM_FORMAT), as objdump prints it: mnemonic, a space
  * and the operands joined with ","; a parallel form as
  * "mpyf *+ar0(1),*+ar0(1),r0 || addf r0,r0,r2". Options are reserved
- * (pass 0). */
+ * (pass 0). Float immediates are printed like "%f" (tms320c30: "%.2f")
+ * in the "C" locale: always a '.', whatever LC_NUMERIC of the process is. */
 CDISASM_API size_t CDISASM_CALL cdisasm_tic4x_format(const cdisasm_tic4x_instruction *instruction, uint32_t options, char *text, size_t capacity);
 CDISASM_API size_t CDISASM_CALL cdisasm_tic4x_format_operand(const cdisasm_tic4x_instruction *instruction, uint32_t index, uint32_t options, char *text,
                                                               size_t capacity);

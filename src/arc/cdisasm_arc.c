@@ -439,7 +439,8 @@ static uint32_t arc_fill(const arc_input *in, uint32_t column, uint32_t form_id,
     length = t->length + (uses_limm ? 4u : 0u);
     if (length > CDISASM_ARC_MAX_LENGTH || length > code_size) return 0;
     if (length > in->word_bytes) {
-        ins->limm = in->limm;
+        /* only the bytes of this instruction: a 48-bit form has two bytes after the word, not four */
+        ins->limm = length - in->word_bytes >= 4u ? in->limm : in->limm & UINT32_C(0xFFFF0000);
         if (uses_limm) ins->flags |= CDISASM_ARC_FLAG_LIMM;
     }
     memcpy(ins->bytes, code, length);

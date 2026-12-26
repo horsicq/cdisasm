@@ -4,17 +4,44 @@
 #include "cdisasm/cdisasm_csky.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-/* "%.7g" as objdump prints it, with a '.' whatever the caller's locale is */
+/* "%.7g" as objdump prints it in the C locale, whatever the locale of the
+ * process is (a host may have called setlocale(LC_ALL, "")): the digits and
+ * the exponent are taken from "%.6e", where only the decimal point depends on
+ * the locale, and the text is built from them. No locale is read or changed. */
 static int csky_real(char *text, size_t capacity, double value)
 {
-    int n = snprintf(text, capacity, "%.7g", value);
-    char *p;
-    if (n > 0 && capacity)
-        for (p = text; *p; ++p)
-            if (*p == ',') *p = '.';
-    return n;
+    char raw[48], out[48];
+    const char *p = raw;
+    char digit[7];
+    int i, exponent, last = 6, at = 0;
+    snprintf(raw, sizeof(raw), "%.6e", value);
+    if (*p == '-') out[at++] = *p++;
+    if (*p < '0' || *p > '9') return snprintf(text, capacity, "%s", raw); /* inf, nan: letters in every locale */
+    digit[0] = *p++;
+    while (*p && (*p < '0' || *p > '9')) ++p; /* the decimal point of the locale, one or more bytes */
+    for (i = 1; i < 7; ++i) digit[i] = *p >= '0' && *p <= '9' ? *p++ : '0';
+    exponent = *p == 'e' || *p == 'E' ? atoi(p + 1) : 0;
+    while (last > 0 && digit[last] == '0') --last;
+    if (exponent < -4 || exponent >= 7) {
+        out[at++] = digit[0];
+        if (last > 0) out[at++] = '.';
+        for (i = 1; i <= last; ++i) out[at++] = digit[i];
+        at += snprintf(out + at, sizeof(out) - (size_t)at, "e%c%02d", exponent < 0 ? '-' : '+', exponent < 0 ? -exponent : exponent);
+    } else if (exponent >= 0) {
+        for (i = 0; i <= exponent; ++i) out[at++] = digit[i];
+        if (last > exponent) out[at++] = '.';
+        for (i = exponent + 1; i <= last; ++i) out[at++] = digit[i];
+    } else {
+        out[at++] = '0';
+        out[at++] = '.';
+        for (i = -1; i > exponent; --i) out[at++] = '0';
+        for (i = 0; i <= last; ++i) out[at++] = digit[i];
+    }
+    out[at] = 0;
+    return snprintf(text, capacity, "%s", out);
 }
 
 static size_t csky_operand_text(const cdisasm_csky_instruction *in, const cdisasm_csky_operand *op, char *text, size_t capacity)

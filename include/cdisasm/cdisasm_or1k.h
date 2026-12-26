@@ -80,7 +80,7 @@ typedef cdisasm_cpu_id cdisasm_or1k_cpu_id;
 #define CDISASM_OR1K_FORM_TRAP 0x40u
 
 /* Instruction flags: the form flags, plus */
-#define CDISASM_OR1K_FLAG_RETURN 0x100u     /* l.jr r9 */
+#define CDISASM_OR1K_FLAG_RETURN 0x100u     /* l.jr r9; l.rfe (return from exception) */
 #define CDISASM_OR1K_FLAG_DELAY_SLOT 0x200u /* the next instruction is executed first (or1k, not or1knd) */
 
 #define CDISASM_OR1K_MAX_OPERANDS 3u

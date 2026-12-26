@@ -40,6 +40,40 @@ double cdisasm_tic4x_c30_float(uint32_t bits)
     return m * (double)(1u << e);
 }
 
+int cdisasm_tic4x_fixed_text(int negative, uint64_t numerator, unsigned shift, unsigned decimals, char *text, size_t capacity)
+{
+    uint64_t scale = 1, scaled, quotient, rest, half = UINT64_C(1) << (shift - 1u);
+    unsigned i;
+    for (i = 0; i < decimals; ++i) scale *= 10u;
+    scaled = numerator * scale;
+    quotient = scaled >> shift;
+    rest = scaled & ((UINT64_C(1) << shift) - 1u);
+    if (rest > half || (rest == half && (quotient & 1u))) ++quotient;
+    if (!quotient) negative = 0;
+    return snprintf(text, capacity, "%s%lu.%0*lu", negative ? "-" : "", (unsigned long)(quotient / scale), (int)decimals, (unsigned long)(quotient % scale));
+}
+
+/* magnitude of the 12-bit mantissa in 1/2048: 1 + f/2048, or 2 - f/2048 for -2 + f/2048 */
+static uint32_t c30_mantissa(uint32_t raw)
+{
+    return raw & 0x800u ? 4096u - (raw & 0x7FFu) : 2048u + (raw & 0x7FFu);
+}
+
+int cdisasm_tic4x_short_float_text(uint32_t raw, char *text, size_t capacity)
+{
+    uint32_t e = raw >> 12 & 15u; /* two's complement -8..7; -8 is 0.0 */
+    if (e == 8u) return cdisasm_tic4x_fixed_text(0, 0, 18, 6, text, capacity);
+    /* mantissa / 2048 * 2^e = (mantissa << (e + 7)) / 2^18 */
+    return cdisasm_tic4x_fixed_text((raw & 0x800u) != 0, (uint64_t)c30_mantissa(raw) << ((e ^ 8u) - 1u), 18, 6, text, capacity);
+}
+
+int cdisasm_tic4x_c30_float_text(uint32_t raw, char *text, size_t capacity)
+{
+    uint32_t e = raw >> 12 & 15u; /* unsigned 0..15; 8 is 0.0 */
+    if (e == 8u) return cdisasm_tic4x_fixed_text(0, 0, 11, 2, text, capacity);
+    return cdisasm_tic4x_fixed_text((raw & 0x800u) != 0, (uint64_t)c30_mantissa(raw) << e, 11, 2, text, capacity);
+}
+
 int cdisasm_tic4x_c30_operand(uint32_t kind, uint32_t w, cdisasm_tic4x_operand *op)
 {
     uint32_t low = w & 0xFFFFu;
@@ -123,7 +157,7 @@ size_t cdisasm_tic4x_c30_operand_text(const cdisasm_tic4x_operand *op, char *tex
             else if (op->kind == CDISASM_TIC4X_OPK_KDP) n = snprintf(text, capacity, "0x%06X", ((unsigned)op->value & 0xFFu) << 16);
             else n = snprintf(text, capacity, "%d", (int)op->value);
             break;
-        case CDISASM_TIC4X_OP_FLOAT: n = snprintf(text, capacity, "%.2f", cdisasm_tic4x_c30_float((uint32_t)op->value)); break;
+        case CDISASM_TIC4X_OP_FLOAT: n = cdisasm_tic4x_c30_float_text((uint32_t)op->value, text, capacity); break;
         case CDISASM_TIC4X_OP_ADDRESS: n = snprintf(text, capacity, "0x%X", (unsigned)op->value & 0xFFFFFFu); break;
         default: break; /* CDISASM_TIC4X_OP_EMPTY: nothing */
     }

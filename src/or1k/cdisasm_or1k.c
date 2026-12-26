@@ -158,8 +158,9 @@ uint32_t CDISASM_CALL cdisasm_or1k_decode_word(cdisasm_or1k_cpu_id cpu_id, uint3
     if (form->form_flags & CDISASM_OR1K_FORM_BRANCH) {
         /* l.rfe (no operand) has no delay slot */
         if (cpu_id == CDISASM_OR1K_CPU_OR1K && form->operand_count) in->flags |= CDISASM_OR1K_FLAG_DELAY_SLOT;
-        if ((form->form_flags & CDISASM_OR1K_FORM_INDIRECT) && !(form->form_flags & CDISASM_OR1K_FORM_CALL) && form->operand_count == 1 &&
-            in->operand[0].reg == 9u)
+        /* returns: l.jr r9 (the link register) and l.rfe (return from exception, no operand) */
+        if ((form->form_flags & CDISASM_OR1K_FORM_INDIRECT) && !(form->form_flags & CDISASM_OR1K_FORM_CALL) &&
+            (form->operand_count == 0 || (form->operand_count == 1 && in->operand[0].reg == 9u)))
             in->flags |= CDISASM_OR1K_FLAG_RETURN;
     }
     return 4;
