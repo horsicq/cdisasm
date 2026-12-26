@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * NS32000 text, as GNU objdump prints it. */
 #include "cdisasm/cdisasm_ns32k.h"
+#include "../cdisasm_float_text.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -33,6 +34,13 @@ static void ns32k_put(ns32k_out *o, const char *fmt, ...)
     va_end(ap);
     if (k > 0) o->n += (size_t)k;
     if (o->n >= o->c) o->n = o->c ? o->c - 1 : 0;
+}
+
+/* "$%g" with the C-locale decimal point, whatever LC_NUMERIC is */
+static void ns32k_put_real(ns32k_out *o, double v)
+{
+    char real[40];
+    if (cdisasm_format_double_c(real, sizeof(real), "$%g", v) > 0) ns32k_put(o, "%s", real);
 }
 
 /* objdump writes an absolute address as the decimal displacement read back as hexadecimal */
@@ -74,7 +82,7 @@ static void ns32k_gen(ns32k_out *o, const cdisasm_ns32k_operand *op)
                 ns32k_put(o, "<<invalid float 0x%08x>>", (unsigned)bits);
             } else {
                 memcpy(&f, &bits, sizeof(f));
-                ns32k_put(o, "$%g", (double)f);
+                ns32k_put_real(o, (double)f);
             }
         } else if (op->type == CDISASM_NS32K_TYPE_L) {
             double d;
@@ -82,7 +90,7 @@ static void ns32k_gen(ns32k_out *o, const cdisasm_ns32k_operand *op)
                 ns32k_put(o, "<<invalid double 0x%016llx>>", (unsigned long long)op->value);
             } else {
                 memcpy(&d, &op->value, sizeof(d));
-                ns32k_put(o, "$%g", d);
+                ns32k_put_real(o, d);
             }
         } else {
             int64_t v = (int64_t)op->value;

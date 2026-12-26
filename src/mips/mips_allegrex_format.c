@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 hors<horsicq@gmail.com> */
 
 #include "mips_decoder.h"
+#include "../cdisasm_float_text.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -127,8 +128,9 @@ size_t cdisasm_mips_allegrex_format_operand(const cdisasm_mips_instruction *inst
                 binary32.bits = (sign << 31) | (adjusted << 23) | ((mantissa & 1023u) << 13);
             }
             /* Nine significant decimal digits round-trip binary32 and hence
-             * all finite binary16 values through the PSP assembler parser. */
-            length = snprintf(name, sizeof(name), "%.9g", (double)binary32.real);
+             * all finite binary16 values through the PSP assembler parser.  The
+             * text must not follow LC_NUMERIC (a comma would split the operand). */
+            length = cdisasm_format_double_c(name, sizeof(name), "%.9g", (double)binary32.real);
         }
     }
     if (length <= 0 || (size_t)length >= sizeof(name)) return 0;
