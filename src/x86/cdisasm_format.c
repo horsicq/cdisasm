@@ -1366,13 +1366,13 @@ static int bytes_are_zero(const void *data, size_t size)
 {
     const uint8_t *bytes = (const uint8_t *)data;
     size_t index;
+    unsigned int any = 0;
 
+    /* No early exit: compilers turn this loop into vector instructions. */
     for (index = 0; index < size; ++index) {
-        if (bytes[index] != 0) {
-            return 0;
-        }
+        any |= bytes[index];
     }
-    return 1;
+    return any == 0;
 }
 
 static int valid_address_register(cdisasm_x86_reg_id reg)
