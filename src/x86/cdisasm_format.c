@@ -2557,7 +2557,7 @@ static int valid_vdpp_schema(const cdisasm_instruction *instruction)
     const int ps_form = instruction->form_id >= UINT16_C(4515) && instruction->form_id <= UINT16_C(4518);
     const int family_form = pd_form || ps_form;
     const int identity = (pd_form && instruction->name_id == CDISASM_X86_NAME_VDPPD) || (ps_form && instruction->name_id == CDISASM_X86_NAME_VDPPS);
-    const unsigned int relative = pd_form ? instruction->form_id - UINT16_C(4507) : ps_form ? instruction->form_id - UINT16_C(4515) : 0u;
+    const unsigned int relative = pd_form ? instruction->form_id - UINT16_C(4507) : ps_form ? instruction->form_id - UINT16_C(4515) : 0;
     const unsigned int vector_size = ps_form && relative >= 2u ? 32u : 16u;
     const cdisasm_x86_reg_id register_base = vector_size == 32u ? CDISASM_X86_REG_YMM0 : CDISASM_X86_REG_XMM0;
     const int memory_form = (relative & 1u) == 0u;
@@ -4223,7 +4223,7 @@ static int valid_vcmp_schema(const cdisasm_instruction *instruction)
                                               : sd_form ? instruction->form_id - UINT16_C(3617)
                                                         : instruction->form_id - UINT16_C(3623)) &
                                              UINT16_C(1)) == 0u;
-    const unsigned int relative = pd_form ? instruction->form_id - UINT16_C(3595) : ps_form ? instruction->form_id - UINT16_C(3611) : 0u;
+    const unsigned int relative = pd_form ? instruction->form_id - UINT16_C(3595) : ps_form ? instruction->form_id - UINT16_C(3611) : 0;
     const unsigned int vector_size = scalar || relative < 2u ? 16u : 32u;
     const unsigned int scalar_size = sd_form ? 8u : 4u;
     const cdisasm_x86_name_id expected_name = pd_form   ? CDISASM_X86_NAME_VCMPPD
@@ -4241,7 +4241,7 @@ static int valid_vcmp_schema(const cdisasm_instruction *instruction)
     if (evex_form || (compare_name && modern_prefix == CDISASM_PREFIX_EVEX)) {
         const uint32_t evex_allowed_flags = CDISASM_PREFIX_EVEX | CDISASM_PREFIX_ADDRESS_SIZE | CDISASM_PREFIX_SEGMENT | CDISASM_X86_INSTRUCTION_FLAG_GENERATED_FALLBACK;
         const int evex_scalar = evex_sd_form || evex_ss_form;
-        const unsigned int evex_relative = evex_pd_form ? instruction->form_id - UINT16_C(3589) : evex_ps_form ? instruction->form_id - UINT16_C(3605) : 0u;
+        const unsigned int evex_relative = evex_pd_form ? instruction->form_id - UINT16_C(3589) : evex_ps_form ? instruction->form_id - UINT16_C(3605) : 0;
         const unsigned int evex_vector_size = evex_scalar ? 16u : 16u << (evex_relative / 2u);
         const unsigned int evex_scalar_size = (evex_pd_form || evex_sd_form) ? 8u : 4u;
         const int evex_memory_form = (instruction->form_id & UINT16_C(1)) != 0u;
@@ -5895,7 +5895,7 @@ static int valid_vdbpsadbw_schema(const cdisasm_instruction *instruction)
     const uint32_t modern_prefix = instruction->opcode_flags & (CDISASM_PREFIX_VEX | CDISASM_PREFIX_XOP | CDISASM_PREFIX_EVEX | CDISASM_PREFIX_REX2);
     const int family_name = instruction->name_id == CDISASM_X86_NAME_VDBPSADBW;
     const int family_form = instruction->form_id >= UINT16_C(4453) && instruction->form_id <= UINT16_C(4458);
-    const unsigned int relative = family_form ? instruction->form_id - UINT16_C(4453) : 0u;
+    const unsigned int relative = family_form ? instruction->form_id - UINT16_C(4453) : 0;
     const unsigned int vector_size = 16u << (relative / 2u);
     const int memory_form = (relative & 1u) == 0u;
     const cdisasm_x86_reg_id register_base = vector_size == 16u ? CDISASM_X86_REG_XMM0 : vector_size == 32u ? CDISASM_X86_REG_YMM0 : CDISASM_X86_REG_ZMM0;
@@ -5956,7 +5956,7 @@ static int valid_vpternlog_schema(const cdisasm_instruction *instruction)
     const int family_form = instruction->form_id >= UINT16_C(8259) && instruction->form_id <= UINT16_C(8270);
     const cdisasm_x86_name_id expected_name = instruction->form_id <= UINT16_C(8264) ? CDISASM_X86_NAME_VPTERNLOGD : CDISASM_X86_NAME_VPTERNLOGQ;
     const cdisasm_x86_form_id form_base = expected_name == CDISASM_X86_NAME_VPTERNLOGD ? UINT16_C(8259) : UINT16_C(8265);
-    const unsigned int relative = family_form ? instruction->form_id - form_base : 0u;
+    const unsigned int relative = family_form ? instruction->form_id - form_base : 0;
     const unsigned int vector_size = 16u << (relative / 2u);
     const unsigned int element_size = expected_name == CDISASM_X86_NAME_VPTERNLOGD ? 4u : 8u;
     const int memory_form = (relative & 1u) == 0u;
