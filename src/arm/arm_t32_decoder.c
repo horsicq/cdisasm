@@ -1360,7 +1360,9 @@ static cdisasm_status t32_decode_exclusive_and_table(uint32_t word, cdisasm_arm_
     }
 
     *recognized = 1;
-    if (rn == 15u || rt == 15u || (pair != 0u && rt2 == 15u) || (load == 0u && exclusive != 0u && status >= 13u) || (pair != 0u && rt == rt2) ||
+    /* The status register may be LR, but not SP or PC. */
+    if (rn == 15u || rt == 15u || (pair != 0u && rt2 == 15u) || (load == 0u && exclusive != 0u && (status == 13u || status == 15u)) ||
+        (pair != 0u && rt == rt2) ||
         (load == 0u && exclusive != 0u && (status == rn || status == rt || (pair != 0u && status == rt2)))) {
         return CDISASM_STATUS_INVALID_INSTRUCTION;
     }
