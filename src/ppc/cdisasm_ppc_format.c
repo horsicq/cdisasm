@@ -340,12 +340,18 @@ size_t CDISASM_CALL cdisasm_ppc_format(const cdisasm_ppc_instruction *in, uint32
     if (!name) return 0;
     if (!(options & CDISASM_PPC_FORMAT_BASE_MNEMONICS)) {
         const cdisasm_ppc_alias *aliases = cdisasm_ppc_aliases();
-        for (i = 0; i < cdisasm_ppc_alias_count(); ++i)
-            if (ppc_alias_match(&aliases[i], in)) {
+        /* Recipes are sorted by priority, then spelling. On ties prefer
+         * a standard PowerPC spelling over a legacy AIX synonym. */
+        for (i = 0; i < cdisasm_ppc_alias_count(); ++i) {
+            if (chosen && aliases[i].priority != chosen->priority) break;
+            if (!ppc_alias_match(&aliases[i], in)) continue;
+            if (!chosen) chosen = &aliases[i];
+            if (strncmp(aliases[i].provenance, "IBM AIX", 7) != 0) {
                 chosen = &aliases[i];
-                name = chosen->name;
                 break;
             }
+        }
+        if (chosen) name = chosen->name;
     }
     t.out = text;
     t.capacity = capacity;
