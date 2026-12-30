@@ -111,6 +111,27 @@ cmake --build build --config Release
 
 Set an architecture option to `OFF` to exclude it. For example, `-DUSE_ARCH_ARM=OFF` disables ARM. See the [build guide](docs/BUILD.md) for installation and configuration.
 
+## Testing the source export
+
+This export includes the Z80, M680X and IA64 tests, generators and validation
+data. Enable testing in a standalone build. Python 3.10 or later is needed for
+the Python checks. The following commands run the checks that do not need the
+retro reference collection.
+
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release -LE retro-reference --output-on-failure
+```
+
+The `retro-reference` label selects 11 additional Z80 and M680X checks.
+They compare against specific Linux tools, libraries and manuals in
+`~/.cache/retro-work`. See `tools/data/{z80,m680x}/sources.json` and
+`validation/oracle_capabilities.json` under each architecture for the
+relative paths and hashes. The M680X checks use the system Python with
+Capstone bindings. With these dependencies installed, omit `-LE retro-reference`
+to run the complete suite. Missing or changed references cause failures.
+
 ## Use
 
 Link the CMake target `cdisasm::cdisasm`. The [public headers](include/cdisasm/) describe the API and CPU profiles. Consumers can use the `USE_ARCH_*` macros to check which architectures are enabled.

@@ -1139,10 +1139,15 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
     if ((canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800900) || (canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800b00) ||
         (canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800d00) || (canonical_word & UINT32_C(0xfe800d50)) == UINT32_C(0xf2800c00)) {
         int ordinary = (canonical_word & UINT32_C(0xfe800d50)) == UINT32_C(0xf2800c00);
+        int polynomial = (canonical_word & 0x0f00u) == 0x0e00u;
         unsigned element_shift = (canonical_word >> 20) & 3u;
         unsigned destination = ((canonical_word >> 18) & 16u) | ((canonical_word >> 12) & 15u);
 
         if ((!ordinary && element_shift != 1u && element_shift != 2u) || (ordinary && element_shift == 3u) || (destination & 1u) != 0u) {
+            return CDISASM_STATUS_INVALID_INSTRUCTION;
+        }
+        /* Polynomial VMULL requires U == 0 and size 0 (.p8) or 2 (.p64). */
+        if (polynomial && ((canonical_word & UINT32_C(0x01000000)) != 0u || element_shift == 1u)) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
 #if !USE_EXTRA_OPCODES
@@ -1155,8 +1160,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
 
         element_size = (uint8_t)(1u << element_shift);
         if (ordinary) {
-            /* Polynomial VMULL uses size 2 for 64-bit inputs. */
-            if ((canonical_word & 0x0f00u) == 0x0e00u && element_shift == 2u) element_size = 8u;
+            if (polynomial && element_shift == 2u) element_size = 8u;
             instruction->name_id = CDISASM_ARM_NAME_VMULL;
             destination_access = CDISASM_OPERAND_ACCESS_WRITE;
         } else if (saturating_form == UINT32_C(0xf2800900)) {

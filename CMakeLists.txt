@@ -43,10 +43,11 @@ unset(_cdisasm_version_part)
 
 include(GNUInstallDirs)
 
-# Development support trees are intentionally optional.  Release exports may
-# contain only the library sources, headers, and package configuration files.
+# Release exports may contain just the library or a subset of the architecture
+# tests. Only enable the full development suite and global generation checks
+# when their common entry points are present.
 set(_cdisasm_has_tests OFF)
-if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_common.c")
     set(_cdisasm_has_tests ON)
     include(CTest)
 endif()
@@ -62,7 +63,7 @@ if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/fuzz")
 endif()
 
 set(_cdisasm_has_tools OFF)
-if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tools")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/check_arm_recipe_opcodes.py")
     set(_cdisasm_has_tools ON)
 endif()
 
@@ -1519,9 +1520,22 @@ if(WIN32 AND CDISASM_BUILD_SHARED_LIBS)
         PROPERTIES RUNTIME_OUTPUT_NAME "cdisasm-${PROJECT_VERSION_MAJOR}")
 endif()
 
+# In standalone exports, support explicit BUILD_TESTING even when neither
+# ARM nor x86 is enabled. Keep the extra tests out of consumer builds.
+if(_cdisasm_is_top_level AND BUILD_TESTING)
+    enable_testing()
+endif()
+
+foreach(_arch IN ITEMS m680x z80 ia64)
+    set(_cdisasm_test_${_arch} OFF)
+    if(BUILD_TESTING AND (_cdisasm_has_tests OR _cdisasm_is_top_level)
+            AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${_arch}.c")
+        set(_cdisasm_test_${_arch} ON)
+    endif()
+endforeach()
+
 # Public API checks also run in source exports without the development test tree.
 if(_cdisasm_is_top_level AND BUILD_TESTING AND USE_ARCH_ARM)
-    enable_testing()
     add_executable(cdisasm_arm_extended_test regression/arm_extended.c)
     target_link_libraries(cdisasm_arm_extended_test PRIVATE cdisasm)
     target_compile_definitions(cdisasm_arm_extended_test PRIVATE EXPECT_EXTRA=$<BOOL:${CDISASM_EFFECTIVE_USE_EXTRA_OPCODES}>)
@@ -1534,7 +1548,6 @@ if(_cdisasm_is_top_level AND BUILD_TESTING AND USE_ARCH_ARM)
 endif()
 
 if(_cdisasm_is_top_level AND BUILD_TESTING AND USE_ARCH_X86 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
-    enable_testing()
     add_executable(cdisasm_x86_nop_test regression/x86_nop.c)
     target_link_libraries(cdisasm_x86_nop_test PRIVATE cdisasm)
     add_test(NAME cdisasm_x86_nop COMMAND cdisasm_x86_nop_test)
@@ -7321,7 +7334,7 @@ if(CDISASM_BUILD_FUZZERS)
 endif()
 
 # M680X development checks remain active while retained MIPS verification is OFF.
-if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M680X)
+if(_cdisasm_test_m680x AND USE_ARCH_M680X)
     foreach(_m680x_test IN ITEMS test_m680x test_m680x_catalog)
         add_executable(cdisasm_${_m680x_test} tests/${_m680x_test}.c)
         target_compile_features(cdisasm_${_m680x_test} PRIVATE c_std_11)
@@ -7329,7 +7342,7 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M680X)
         add_test(NAME cdisasm_${_m680x_test} COMMAND cdisasm_${_m680x_test})
         set_tests_properties(cdisasm_${_m680x_test} PROPERTIES LABELS "m680x;catalog")
     endforeach()
-    if(_cdisasm_has_tools)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_m680x.py")
         find_package(Python3 COMPONENTS Interpreter QUIET)
         if(Python3_Interpreter_FOUND)
             add_test(NAME cdisasm_m680x_generated COMMAND "${Python3_EXECUTABLE}" -B
@@ -7347,26 +7360,26 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M680X)
                 if(NOT CDISASM_M680X_PYTHON)
                     set(CDISASM_M680X_PYTHON "${Python3_EXECUTABLE}")
                 endif()
-                set(CDISASM_M680X_CAPSTONE_DIR "/home/hors/.cache/retro-work/tools/capstone-5.0.7"
+                set(CDISASM_M680X_CAPSTONE_DIR "$ENV{HOME}/.cache/retro-work/tools/capstone-5.0.7"
                     CACHE PATH "Pinned Capstone 5.0.7 shared library directory for M680X validation")
                 add_test(NAME cdisasm_m680x_differential COMMAND "${CDISASM_M680X_PYTHON}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m680x_diff.py"
                     --sweep $<TARGET_FILE:cdisasm_m680x_sweep> --strict
                     --output "${CMAKE_CURRENT_BINARY_DIR}/m680x-differential.json")
-                set_tests_properties(cdisasm_m680x_differential PROPERTIES LABELS "m680x;differential"
+                set_tests_properties(cdisasm_m680x_differential PROPERTIES LABELS "m680x;differential;retro-reference"
                     ENVIRONMENT "LD_LIBRARY_PATH=${CDISASM_M680X_CAPSTONE_DIR}" TIMEOUT 1800)
                 add_test(NAME cdisasm_m680x_secondary COMMAND "${CDISASM_M680X_PYTHON}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m680x_secondary.py"
                     --sweep $<TARGET_FILE:cdisasm_m680x_sweep> --strict
                     --work-dir "${CMAKE_CURRENT_BINARY_DIR}/m680x-secondary-raw"
                     --output "${CMAKE_CURRENT_BINARY_DIR}/m680x-secondary.json")
-                set_tests_properties(cdisasm_m680x_secondary PROPERTIES LABELS "m680x;differential" TIMEOUT 1800)
+                set_tests_properties(cdisasm_m680x_secondary PROPERTIES LABELS "m680x;differential;retro-reference" TIMEOUT 1800)
                 add_test(NAME cdisasm_m680x_hd6309_controls COMMAND "${CDISASM_M680X_PYTHON}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/m680x_hd6309_controls.py"
                     --sweep $<TARGET_FILE:cdisasm_m680x_sweep> --strict
                     --work-dir "${CMAKE_CURRENT_BINARY_DIR}/m680x-hd6309-controls-raw"
                     --output "${CMAKE_CURRENT_BINARY_DIR}/m680x-hd6309-controls.json")
-                set_tests_properties(cdisasm_m680x_hd6309_controls PROPERTIES LABELS "m680x;differential"
+                set_tests_properties(cdisasm_m680x_hd6309_controls PROPERTIES LABELS "m680x;differential;retro-reference"
                     ENVIRONMENT "LD_LIBRARY_PATH=${CDISASM_M680X_CAPSTONE_DIR}" TIMEOUT 1800)
             endif()
         endif()
@@ -7374,7 +7387,7 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_M680X)
 endif()
 
 # Z80 development checks remain active while retained MIPS verification is OFF.
-if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_Z80)
+if(_cdisasm_test_z80 AND USE_ARCH_Z80)
     foreach(_z80_test IN ITEMS test_z80 test_z80_catalog test_z80_ez80)
         add_executable(cdisasm_${_z80_test} tests/${_z80_test}.c)
         target_compile_features(cdisasm_${_z80_test} PRIVATE c_std_11)
@@ -7382,7 +7395,7 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_Z80)
         add_test(NAME cdisasm_${_z80_test} COMMAND cdisasm_${_z80_test})
         set_tests_properties(cdisasm_${_z80_test} PROPERTIES LABELS "z80;catalog")
     endforeach()
-    if(_cdisasm_has_tools)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_z80.py")
         find_package(Python3 COMPONENTS Interpreter QUIET)
         if(Python3_Interpreter_FOUND)
             add_test(NAME cdisasm_z80_generated COMMAND "${Python3_EXECUTABLE}" -B
@@ -7396,13 +7409,13 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_Z80)
             set_tests_properties(cdisasm_z80_ez80_guards PROPERTIES LABELS "z80;ez80;differential")
             add_test(NAME cdisasm_z80_undoc_guards COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_undoc_guards.py")
-            set_tests_properties(cdisasm_z80_undoc_guards PROPERTIES LABELS "z80;differential")
+            set_tests_properties(cdisasm_z80_undoc_guards PROPERTIES LABELS "z80;differential;retro-reference")
             foreach(_oracle IN ITEMS secondary external_sweep)
                 add_test(NAME cdisasm_z80_${_oracle} COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_${_oracle}.py" --strict
                     --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-${_oracle}-raw"
                     --output "${CMAKE_CURRENT_BINARY_DIR}/z80-${_oracle}.json")
-                set_tests_properties(cdisasm_z80_${_oracle} PROPERTIES LABELS "z80;differential" TIMEOUT 1200)
+                set_tests_properties(cdisasm_z80_${_oracle} PROPERTIES LABELS "z80;differential;retro-reference" TIMEOUT 1200)
             endforeach()
             if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
                 add_executable(z80_ez80_sweep tools/validation/z80_ez80_sweep.c)
@@ -7413,7 +7426,7 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_Z80)
                     --sweep $<TARGET_FILE:z80_ez80_sweep>
                     --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-ez80-raw"
                     --output "${CMAKE_CURRENT_BINARY_DIR}/z80-ez80.json")
-                set_tests_properties(cdisasm_z80_ez80_differential PROPERTIES LABELS "z80;ez80;differential;assembly" TIMEOUT 1800)
+                set_tests_properties(cdisasm_z80_ez80_differential PROPERTIES LABELS "z80;ez80;differential;retro-reference;assembly" TIMEOUT 1800)
                 add_executable(z80_sweep tools/validation/z80_sweep.c)
                 target_compile_features(z80_sweep PRIVATE c_std_11)
                 target_link_libraries(z80_sweep PRIVATE cdisasm)
@@ -7421,24 +7434,24 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_Z80)
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_diff.py"
                     --sweep $<TARGET_FILE:z80_sweep> --strict
                     --output "${CMAKE_CURRENT_BINARY_DIR}/z80-differential.json")
-                set_tests_properties(cdisasm_z80_differential PROPERTIES LABELS "z80;differential" TIMEOUT 1200)
+                set_tests_properties(cdisasm_z80_differential PROPERTIES LABELS "z80;differential;retro-reference" TIMEOUT 1200)
                 add_test(NAME cdisasm_z80_assembly COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_assembly.py" --strict
                     --sweep $<TARGET_FILE:z80_sweep>
                     --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-assembly-raw"
                     --output "${CMAKE_CURRENT_BINARY_DIR}/z80-assembly.json")
-                set_tests_properties(cdisasm_z80_assembly PROPERTIES LABELS "z80;differential;assembly" TIMEOUT 1200)
+                set_tests_properties(cdisasm_z80_assembly PROPERTIES LABELS "z80;differential;retro-reference;assembly" TIMEOUT 1200)
                 add_test(NAME cdisasm_z80_undoc COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_undoc.py" --strict
                     --sweep $<TARGET_FILE:z80_sweep>
                     --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-undoc-raw"
                     --output "${CMAKE_CURRENT_BINARY_DIR}/z80-undoc.json")
-                set_tests_properties(cdisasm_z80_undoc PROPERTIES LABELS "z80;differential;assembly" TIMEOUT 1200)
+                set_tests_properties(cdisasm_z80_undoc PROPERTIES LABELS "z80;differential;retro-reference;assembly" TIMEOUT 1200)
                 add_test(NAME cdisasm_z80_undoc_sweep COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/z80_undoc_sweep.py" --strict
                     --work-dir "${CMAKE_CURRENT_BINARY_DIR}/z80-undoc-sweep-raw"
                     --output "${CMAKE_CURRENT_BINARY_DIR}/z80-undoc-sweep.json")
-                set_tests_properties(cdisasm_z80_undoc_sweep PROPERTIES LABELS "z80;differential" TIMEOUT 1200)
+                set_tests_properties(cdisasm_z80_undoc_sweep PROPERTIES LABELS "z80;differential;retro-reference" TIMEOUT 1200)
             endif()
         endif()
     endif()
@@ -9075,7 +9088,7 @@ if(_cdisasm_is_top_level AND BUILD_TESTING AND
 endif()
 
 # IA64 development checks do not depend on retained MIPS evidence verification.
-if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
+if(_cdisasm_test_ia64 AND USE_ARCH_IA64)
     foreach(_ia64_test IN ITEMS test_ia64 test_ia64_state test_ia64_dependencies test_ia64_dependency_match test_ia64_catalog test_ia64_format_boundaries test_ia64_format_boundaries_a1 test_ia64_format_boundaries_a2 test_ia64_format_boundaries_a3 test_ia64_format_boundaries_a4 test_ia64_format_boundaries_a5_f test_ia64_format_boundaries_a5_x test_ia64_format_boundaries_a5_mb test_ia64_topics_a6_namespaces test_ia64_alias_boundaries_a6)
         add_executable(cdisasm_${_ia64_test} tests/${_ia64_test}.c)
         target_compile_features(cdisasm_${_ia64_test} PRIVATE c_std_11)
@@ -9084,7 +9097,7 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64)
         set_tests_properties(cdisasm_${_ia64_test} PROPERTIES LABELS "ia64;catalog")
     endforeach()
     find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
-    if(Python3_Interpreter_FOUND)
+    if(Python3_Interpreter_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py")
         add_test(NAME cdisasm_ia64_generated COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ia64.py" --check)
         add_test(NAME cdisasm_ia64_dependencies_generated COMMAND "${Python3_EXECUTABLE}" -B
@@ -9137,7 +9150,8 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND CDISASM_BUILD_PACKAGE_TESTS)
     set_tests_properties(cdisasm_ia64_package_matrix PROPERTIES LABELS "ia64;package;install" RUN_SERIAL TRUE TIMEOUT 1200)
 endif()
 
-if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_IA64 AND USE_DISASM_FORMAT AND Python3_Interpreter_FOUND)
+if(_cdisasm_test_ia64 AND USE_ARCH_IA64 AND USE_DISASM_FORMAT AND Python3_Interpreter_FOUND
+        AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/ia64_diff.py")
     set(CDISASM_IA64_BINUTILS_ROOT "$ENV{HOME}/.cache/ia64vb-work/tools/binutils-2.40"
         CACHE PATH "Rootless GNU IA64 oracle (development tests only)")
     if(EXISTS "${CDISASM_IA64_BINUTILS_ROOT}/usr/bin/ia64-linux-gnu-as")
