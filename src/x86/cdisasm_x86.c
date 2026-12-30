@@ -1006,6 +1006,88 @@ static int x86_encoding_is_undocumented_alias(const uint8_t *code, const cdisasm
     return 0;
 }
 
+/* Groups with a check of their own in x86_instruction_decode_flags() or
+ * x86_decode_flags_admit(). Few instructions have one; the others skip those
+ * checks. A group tested there must be listed here. */
+static const uint8_t x86_group_is_gated[CDISASM_X86_GROUP_LAST + 1u] = {
+    [CDISASM_X86_GROUP_ACE_1] = 1u,
+    [CDISASM_X86_GROUP_AMD_INVLPGB] = 1u,
+    [CDISASM_X86_GROUP_APX_F_MSR_IMM] = 1u,
+    [CDISASM_X86_GROUP_APX_F_RAO_INT] = 1u,
+    [CDISASM_X86_GROUP_APX_F_USER_MSR] = 1u,
+    [CDISASM_X86_GROUP_AVX10_2_BF16_128] = 1u,
+    [CDISASM_X86_GROUP_AVX10_2_BF16_256] = 1u,
+    [CDISASM_X86_GROUP_AVX10_2_BF16_512] = 1u,
+    [CDISASM_X86_GROUP_AVX10_MOVRS_128] = 1u,
+    [CDISASM_X86_GROUP_AVX10_MOVRS_256] = 1u,
+    [CDISASM_X86_GROUP_AVX10_MOVRS_512] = 1u,
+    [CDISASM_X86_GROUP_AVX512BW_128] = 1u,
+    [CDISASM_X86_GROUP_AVX512BW_256] = 1u,
+    [CDISASM_X86_GROUP_AVX512BW_512] = 1u,
+    [CDISASM_X86_GROUP_AVX512DQ_128] = 1u,
+    [CDISASM_X86_GROUP_AVX512DQ_256] = 1u,
+    [CDISASM_X86_GROUP_AVX512DQ_512] = 1u,
+    [CDISASM_X86_GROUP_AVX512F_128] = 1u,
+    [CDISASM_X86_GROUP_AVX512F_128N] = 1u,
+    [CDISASM_X86_GROUP_AVX512F_256] = 1u,
+    [CDISASM_X86_GROUP_AVX512F_512] = 1u,
+    [CDISASM_X86_GROUP_AVX512F_SCALAR] = 1u,
+    [CDISASM_X86_GROUP_AVX512_FP16_128] = 1u,
+    [CDISASM_X86_GROUP_AVX512_FP16_128N] = 1u,
+    [CDISASM_X86_GROUP_AVX512_FP16_256] = 1u,
+    [CDISASM_X86_GROUP_AVX512_FP16_512] = 1u,
+    [CDISASM_X86_GROUP_AVX512_FP16_SCALAR] = 1u,
+    [CDISASM_X86_GROUP_AVX512_GFNI_128] = 1u,
+    [CDISASM_X86_GROUP_AVX512_GFNI_256] = 1u,
+    [CDISASM_X86_GROUP_AVX512_GFNI_512] = 1u,
+    [CDISASM_X86_GROUP_AVX512_MEDIAX_128] = 1u,
+    [CDISASM_X86_GROUP_AVX512_MEDIAX_256] = 1u,
+    [CDISASM_X86_GROUP_AVX512_MEDIAX_512] = 1u,
+    [CDISASM_X86_GROUP_AVX512_MOVZXC_128] = 1u,
+    [CDISASM_X86_GROUP_AVX512_VP2INTERSECT_128] = 1u,
+    [CDISASM_X86_GROUP_AVX512_VP2INTERSECT_256] = 1u,
+    [CDISASM_X86_GROUP_AVX512_VP2INTERSECT_512] = 1u,
+    [CDISASM_X86_GROUP_AVX_GFNI] = 1u,
+    [CDISASM_X86_GROUP_CLDEMOTE] = 1u,
+    [CDISASM_X86_GROUP_CLZERO] = 1u,
+    [CDISASM_X86_GROUP_HRESET] = 1u,
+    [CDISASM_X86_GROUP_ICACHE_PREFETCH] = 1u,
+    [CDISASM_X86_GROUP_KEYLOCKER] = 1u,
+    [CDISASM_X86_GROUP_KEYLOCKER_WIDE] = 1u,
+    [CDISASM_X86_GROUP_MCOMMIT] = 1u,
+    [CDISASM_X86_GROUP_MONITORX] = 1u,
+    [CDISASM_X86_GROUP_MOVRS] = 1u,
+    [CDISASM_X86_GROUP_MSRLIST] = 1u,
+    [CDISASM_X86_GROUP_MSR_IMM] = 1u,
+    [CDISASM_X86_GROUP_PBNDKB] = 1u,
+    [CDISASM_X86_GROUP_PCONFIG] = 1u,
+    [CDISASM_X86_GROUP_PREFETCHWT1] = 1u,
+    [CDISASM_X86_GROUP_PTWRITE] = 1u,
+    [CDISASM_X86_GROUP_RAO_INT] = 1u,
+    [CDISASM_X86_GROUP_RDPRU] = 1u,
+    [CDISASM_X86_GROUP_SMAP] = 1u,
+    [CDISASM_X86_GROUP_SNP] = 1u,
+    [CDISASM_X86_GROUP_SSE4] = 1u,
+    [CDISASM_X86_GROUP_USER_MSR] = 1u,
+    [CDISASM_X86_GROUP_VIA_PADLOCK_AES] = 1u,
+    [CDISASM_X86_GROUP_VIA_PADLOCK_MONTMUL] = 1u,
+    [CDISASM_X86_GROUP_VIA_PADLOCK_RNG] = 1u,
+    [CDISASM_X86_GROUP_VTX] = 1u,
+    [CDISASM_X86_GROUP_WRMSRNS] = 1u,
+};
+
+static int x86_has_gated_group(const cdisasm_instruction *instruction)
+{
+    uint8_t index;
+
+    for (index = 0; index < instruction->x86_group_count; ++index) {
+        if (x86_group_is_gated[instruction->x86_group_ids[index]] != 0u) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static cdisasm_x86_decode_option x86_instruction_decode_flags(const uint8_t *code, const cdisasm_instruction *instruction)
 {
     cdisasm_x86_decode_option required = CDISASM_X86_DECODE_FLAG_BASE;
@@ -1109,55 +1191,57 @@ static cdisasm_x86_decode_option x86_instruction_decode_flags(const uint8_t *cod
         return (instruction->opcode_flags & CDISASM_PREFIX_EVEX) != 0 ? CDISASM_X86_DECODE_FLAG_AVX512 | (required & CDISASM_X86_DECODE_FLAG_APX)
                                                                       : CDISASM_X86_DECODE_FLAG_AVX;
     }
-    if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_ACE_1)) {
-        /* ACE is selected through the AMX umbrella; optional EVEX.B4
-         * admission remains an independent APX requirement. */
-        return CDISASM_X86_DECODE_FLAG_AMX | (required & CDISASM_X86_DECODE_FLAG_APX);
-    }
-    if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MSRLIST) || cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MSR_IMM) ||
-        cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_WRMSRNS) || cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_APX_F_MSR_IMM)) {
-        /* Each late MSR ISA_SET has an exact bitmap opt-in checked below.
-         * That bit is complete for its privileged/system classification;
-         * preserve only the independent APX requirement of REX2/APX forms. */
-        return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
-    }
-    if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VTX)) {
-        /* The exact VTX bitmap bit supplies VMX/system authorization.  Keep
-         * APX independent when REX2 transports the same virtualization form. */
-        return CDISASM_X86_DECODE_FLAG_VMX | (required & CDISASM_X86_DECODE_FLAG_APX);
-    }
-    if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PCONFIG)) {
-        /* The exact high PCONFIG bit is checked separately.  Preserve both
-         * its CPL0 classification and the independent APX requirement added
-         * by a REX2 spelling instead of collapsing to the first umbrella. */
-        return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
-    }
-    if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PBNDKB)) {
-        /* PBNDKB's exact ISA_SET bit is its complete system-family opt-in;
-         * REX2 remains an independently selectable APX encoding. */
-        return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
-    }
-    if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SMAP)) {
-        /* The exact SMAP bit is checked independently below.  Its CPL0
-         * classification is supplied by that opt-in, while an accepted
-         * REX2-map-1 spelling retains a separate APX requirement. */
-        return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
-    }
-    if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_ICACHE_PREFETCH)) {
-        /* Likewise, the exact ICACHE_PREFETCH bit supplies the memory-hint
-         * umbrella while an accepted REX2 spelling still requires APX. */
-        return CDISASM_X86_DECODE_FLAG_MEMORY_HINTS | (required & CDISASM_X86_DECODE_FLAG_APX);
-    }
-    if ((instruction->name_id == CDISASM_X86_NAME_PREFETCHRST2 && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MOVRS)) ||
-        (instruction->name_id == CDISASM_X86_NAME_PREFETCHWT1 && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PREFETCHWT1))) {
-        /* The exact extended-ISA bit supplies the memory-hint umbrella.
-         * Preserve APX as an independent requirement for REX2 spellings. */
-        return CDISASM_X86_DECODE_FLAG_MEMORY_HINTS | (required & CDISASM_X86_DECODE_FLAG_APX);
-    }
-    if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AMD_INVLPGB) || cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SNP)) {
-        /* Their exact high ISA_SET bits are checked separately.  Preserve
-         * the independent APX requirement of an accepted REX2 spelling. */
-        return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
+    if (x86_has_gated_group(instruction)) {
+        if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_ACE_1)) {
+            /* ACE is selected through the AMX umbrella; optional EVEX.B4
+             * admission remains an independent APX requirement. */
+            return CDISASM_X86_DECODE_FLAG_AMX | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
+        if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MSRLIST) || cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MSR_IMM) ||
+            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_WRMSRNS) || cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_APX_F_MSR_IMM)) {
+            /* Each late MSR ISA_SET has an exact bitmap opt-in checked below.
+             * That bit is complete for its privileged/system classification;
+             * preserve only the independent APX requirement of REX2/APX forms. */
+            return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
+        if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VTX)) {
+            /* The exact VTX bitmap bit supplies VMX/system authorization.  Keep
+             * APX independent when REX2 transports the same virtualization form. */
+            return CDISASM_X86_DECODE_FLAG_VMX | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
+        if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PCONFIG)) {
+            /* The exact high PCONFIG bit is checked separately.  Preserve both
+             * its CPL0 classification and the independent APX requirement added
+             * by a REX2 spelling instead of collapsing to the first umbrella. */
+            return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
+        if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PBNDKB)) {
+            /* PBNDKB's exact ISA_SET bit is its complete system-family opt-in;
+             * REX2 remains an independently selectable APX encoding. */
+            return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
+        if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SMAP)) {
+            /* The exact SMAP bit is checked independently below.  Its CPL0
+             * classification is supplied by that opt-in, while an accepted
+             * REX2-map-1 spelling retains a separate APX requirement. */
+            return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
+        if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_ICACHE_PREFETCH)) {
+            /* Likewise, the exact ICACHE_PREFETCH bit supplies the memory-hint
+             * umbrella while an accepted REX2 spelling still requires APX. */
+            return CDISASM_X86_DECODE_FLAG_MEMORY_HINTS | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
+        if ((instruction->name_id == CDISASM_X86_NAME_PREFETCHRST2 && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MOVRS)) ||
+            (instruction->name_id == CDISASM_X86_NAME_PREFETCHWT1 && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PREFETCHWT1))) {
+            /* The exact extended-ISA bit supplies the memory-hint umbrella.
+             * Preserve APX as an independent requirement for REX2 spellings. */
+            return CDISASM_X86_DECODE_FLAG_MEMORY_HINTS | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
+        if (cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AMD_INVLPGB) || cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SNP)) {
+            /* Their exact high ISA_SET bits are checked separately.  Preserve
+             * the independent APX requirement of an accepted REX2 spelling. */
+            return CDISASM_X86_DECODE_FLAG_SYSTEM | (required & CDISASM_X86_DECODE_FLAG_APX);
+        }
     }
     if ((instruction->name_id >= CDISASM_X86_NAME_VPCOMPRESSB && instruction->name_id <= CDISASM_X86_NAME_VPEXPANDQ) ||
         instruction->name_id == CDISASM_X86_NAME_VCOMPRESSPD || instruction->name_id == CDISASM_X86_NAME_VCOMPRESSPS ||
@@ -1266,6 +1350,38 @@ static cdisasm_x86_decode_option x86_instruction_decode_flags(const uint8_t *cod
 }
 
 #if USE_EXTRA_OPCODES
+static int x86_decode_families_admit(cdisasm_x86_decode_option required, cdisasm_x86_decode_option selected)
+{
+    const cdisasm_x86_decode_option specific_avx512 = CDISASM_X86_DECODE_FLAG_AVX512_VBMI2 | CDISASM_X86_DECODE_FLAG_AVX512_VPOPCNTDQ |
+                                                      CDISASM_X86_DECODE_FLAG_AVX512_BITALG | CDISASM_X86_DECODE_FLAG_COMPRESS_EXPAND |
+                                                      CDISASM_X86_DECODE_FLAG_AVX512_IFMA | CDISASM_X86_DECODE_FLAG_AVX512_VBMI | CDISASM_X86_DECODE_FLAG_AVX512_VNNI |
+                                                      CDISASM_X86_DECODE_FLAG_AVX512_DQ | CDISASM_X86_DECODE_FLAG_AVX512_BW | CDISASM_X86_DECODE_FLAG_AVX512_CD;
+    const cdisasm_x86_decode_option specific_amx = CDISASM_X86_DECODE_FLAG_AMX_TILE | CDISASM_X86_DECODE_FLAG_AMX_INT8 | CDISASM_X86_DECODE_FLAG_AMX_BF16 |
+                                                   CDISASM_X86_DECODE_FLAG_AMX_FP16 | CDISASM_X86_DECODE_FLAG_AMX_COMPLEX | CDISASM_X86_DECODE_FLAG_AMX_FP8 |
+                                                   CDISASM_X86_DECODE_FLAG_AMX_MOVRS | CDISASM_X86_DECODE_FLAG_AMX_AVX512;
+
+#define ADMIT_SPECIFIC_WITH_UMBRELLA(specifics_, umbrella_)                           \
+    do {                                                                              \
+        const cdisasm_x86_decode_option required_specific_ = required & (specifics_); \
+        if (required_specific_ != 0) {                                                \
+            if ((selected & (required_specific_ | (umbrella_))) == 0) {               \
+                return 0;                                                             \
+            }                                                                         \
+            required &= ~(specifics_);                                                \
+        }                                                                             \
+    } while (0)
+
+    ADMIT_SPECIFIC_WITH_UMBRELLA(specific_avx512, CDISASM_X86_DECODE_FLAG_AVX512);
+    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_VAES, CDISASM_X86_DECODE_FLAG_AES);
+    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_VPCLMULQDQ, CDISASM_X86_DECODE_FLAG_PCLMUL);
+    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_SHA512, CDISASM_X86_DECODE_FLAG_SHA);
+    ADMIT_SPECIFIC_WITH_UMBRELLA(specific_amx, CDISASM_X86_DECODE_FLAG_AMX);
+    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_SSE41 | CDISASM_X86_DECODE_FLAG_SSE42 | CDISASM_X86_DECODE_FLAG_SSE4A, CDISASM_X86_DECODE_FLAG_SSE4);
+    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_BMI1 | CDISASM_X86_DECODE_FLAG_BMI2, CDISASM_X86_DECODE_FLAG_BITMANIP);
+#undef ADMIT_SPECIFIC_WITH_UMBRELLA
+    return (required & ~selected) == 0;
+}
+
 static int x86_decode_flags_admit(cdisasm_x86_decode_option required, const cdisasm_x86_decode_flags *selected_flags, int is_ace_1, int is_rao_int, int is_apx_rao_int,
                                   int is_user_msr, int is_apx_user_msr, int is_msrlist, int is_msr_imm, int is_apx_msr_imm, int is_wrmsrns, int is_keylocker,
                                   int is_keylocker_wide, int is_hreset, int is_cldemote, int is_clzero, int is_rdpru, int is_mcommit, int is_monitorx, int is_amd_invlpgb,
@@ -1280,13 +1396,6 @@ static int x86_decode_flags_admit(cdisasm_x86_decode_option required, const cdis
                                   int is_via_padlock_rng, int is_via_padlock_sha)
 {
     cdisasm_x86_decode_option selected = selected_flags == NULL ? CDISASM_X86_DECODE_FLAG_BASE : selected_flags->bitmap[CDISASM_X86_DECODE_FLAGS_FAMILY_BITMAP];
-    const cdisasm_x86_decode_option specific_avx512 = CDISASM_X86_DECODE_FLAG_AVX512_VBMI2 | CDISASM_X86_DECODE_FLAG_AVX512_VPOPCNTDQ |
-                                                      CDISASM_X86_DECODE_FLAG_AVX512_BITALG | CDISASM_X86_DECODE_FLAG_COMPRESS_EXPAND |
-                                                      CDISASM_X86_DECODE_FLAG_AVX512_IFMA | CDISASM_X86_DECODE_FLAG_AVX512_VBMI | CDISASM_X86_DECODE_FLAG_AVX512_VNNI |
-                                                      CDISASM_X86_DECODE_FLAG_AVX512_DQ | CDISASM_X86_DECODE_FLAG_AVX512_BW | CDISASM_X86_DECODE_FLAG_AVX512_CD;
-    const cdisasm_x86_decode_option specific_amx = CDISASM_X86_DECODE_FLAG_AMX_TILE | CDISASM_X86_DECODE_FLAG_AMX_INT8 | CDISASM_X86_DECODE_FLAG_AMX_BF16 |
-                                                   CDISASM_X86_DECODE_FLAG_AMX_FP16 | CDISASM_X86_DECODE_FLAG_AMX_COMPLEX | CDISASM_X86_DECODE_FLAG_AMX_FP8 |
-                                                   CDISASM_X86_DECODE_FLAG_AMX_MOVRS | CDISASM_X86_DECODE_FLAG_AMX_AVX512;
 
     if (is_ace_1 && selected_flags != NULL && cdisasm_decode_flags_test_bit(selected_flags, CDISASM_X86_DECODE_BIT_ACE_1)) {
         selected |= CDISASM_X86_DECODE_FLAG_AMX;
@@ -1601,26 +1710,7 @@ static int x86_decode_flags_admit(cdisasm_x86_decode_option required, const cdis
         selected |= CDISASM_X86_DECODE_FLAG_SSE41;
     }
 
-#define ADMIT_SPECIFIC_WITH_UMBRELLA(specifics_, umbrella_)                           \
-    do {                                                                              \
-        const cdisasm_x86_decode_option required_specific_ = required & (specifics_); \
-        if (required_specific_ != 0) {                                                \
-            if ((selected & (required_specific_ | (umbrella_))) == 0) {               \
-                return 0;                                                             \
-            }                                                                         \
-            required &= ~(specifics_);                                                \
-        }                                                                             \
-    } while (0)
-
-    ADMIT_SPECIFIC_WITH_UMBRELLA(specific_avx512, CDISASM_X86_DECODE_FLAG_AVX512);
-    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_VAES, CDISASM_X86_DECODE_FLAG_AES);
-    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_VPCLMULQDQ, CDISASM_X86_DECODE_FLAG_PCLMUL);
-    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_SHA512, CDISASM_X86_DECODE_FLAG_SHA);
-    ADMIT_SPECIFIC_WITH_UMBRELLA(specific_amx, CDISASM_X86_DECODE_FLAG_AMX);
-    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_SSE41 | CDISASM_X86_DECODE_FLAG_SSE42 | CDISASM_X86_DECODE_FLAG_SSE4A, CDISASM_X86_DECODE_FLAG_SSE4);
-    ADMIT_SPECIFIC_WITH_UMBRELLA(CDISASM_X86_DECODE_FLAG_BMI1 | CDISASM_X86_DECODE_FLAG_BMI2, CDISASM_X86_DECODE_FLAG_BITMANIP);
-#undef ADMIT_SPECIFIC_WITH_UMBRELLA
-    return (required & ~selected) == 0;
+    return x86_decode_families_admit(required, selected);
 }
 #endif
 
@@ -1693,59 +1783,62 @@ uint32_t CDISASM_CALL cdisasm_x86_decode(cdisasm_cpu_id cpu_id, cdisasm_mode mod
         (void)cdisasm_x86_attach_generated_identity(code, code_size, address, mode, cpu_id, instruction);
     }
     if ((instruction->opcode_flags & CDISASM_X86_INSTRUCTION_FLAG_GENERATED_FALLBACK) == 0u &&
-        !x86_decode_flags_admit(
-            x86_instruction_decode_flags(code, instruction), selected_flags, cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_ACE_1),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_RAO_INT), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_APX_F_RAO_INT),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_USER_MSR), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_APX_F_USER_MSR),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MSRLIST), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MSR_IMM),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_APX_F_MSR_IMM), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_WRMSRNS),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_KEYLOCKER), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_KEYLOCKER_WIDE),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_HRESET), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_CLDEMOTE),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_CLZERO), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_RDPRU),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MCOMMIT), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MONITORX),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AMD_INVLPGB), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SNP),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PCONFIG), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PBNDKB),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_ICACHE_PREFETCH),
-            instruction->name_id == CDISASM_X86_NAME_PREFETCHRST2 && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MOVRS),
-            instruction->name_id == CDISASM_X86_NAME_PREFETCHWT1 && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PREFETCHWT1),
-            instruction->name_id == CDISASM_X86_NAME_PTWRITE && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PTWRITE),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX_GFNI), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_GFNI_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_GFNI_256),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_GFNI_512),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_128), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_128N),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_256), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_512),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_SCALAR),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512BW_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512BW_256),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512BW_512),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512DQ_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512DQ_256),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512DQ_512),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_VP2INTERSECT_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_VP2INTERSECT_256),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_VP2INTERSECT_512),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_128N),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_256),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_512),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_SCALAR),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_MOVZXC_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_MEDIAX_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_MEDIAX_256),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_MEDIAX_512),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_2_BF16_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_2_BF16_256),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_2_BF16_512),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_MOVRS_128),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_MOVRS_256),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_MOVRS_512), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VTX),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SMAP),
-            instruction->name_id == CDISASM_X86_NAME_MOVNTDQA && instruction->form_id == UINT16_C(1690) &&
-                cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SSE4),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VIA_PADLOCK_AES),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VIA_PADLOCK_MONTMUL),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VIA_PADLOCK_RNG),
-            cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VIA_PADLOCK_SHA))) {
+        !(!x86_has_gated_group(instruction) ?
+              x86_decode_families_admit(x86_instruction_decode_flags(code, instruction),
+                                        selected_flags == NULL ? CDISASM_X86_DECODE_FLAG_BASE : selected_flags->bitmap[CDISASM_X86_DECODE_FLAGS_FAMILY_BITMAP]) :
+              x86_decode_flags_admit(
+                  x86_instruction_decode_flags(code, instruction), selected_flags, cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_ACE_1),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_RAO_INT), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_APX_F_RAO_INT),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_USER_MSR), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_APX_F_USER_MSR),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MSRLIST), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MSR_IMM),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_APX_F_MSR_IMM), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_WRMSRNS),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_KEYLOCKER), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_KEYLOCKER_WIDE),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_HRESET), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_CLDEMOTE),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_CLZERO), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_RDPRU),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MCOMMIT), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MONITORX),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AMD_INVLPGB), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SNP),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PCONFIG), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PBNDKB),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_ICACHE_PREFETCH),
+                  instruction->name_id == CDISASM_X86_NAME_PREFETCHRST2 && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_MOVRS),
+                  instruction->name_id == CDISASM_X86_NAME_PREFETCHWT1 && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PREFETCHWT1),
+                  instruction->name_id == CDISASM_X86_NAME_PTWRITE && cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_PTWRITE),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX_GFNI), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_GFNI_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_GFNI_256),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_GFNI_512),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_128), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_128N),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_256), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_512),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512F_SCALAR),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512BW_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512BW_256),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512BW_512),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512DQ_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512DQ_256),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512DQ_512),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_VP2INTERSECT_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_VP2INTERSECT_256),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_VP2INTERSECT_512),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_128N),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_256),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_512),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_FP16_SCALAR),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_MOVZXC_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_MEDIAX_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_MEDIAX_256),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX512_MEDIAX_512),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_2_BF16_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_2_BF16_256),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_2_BF16_512),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_MOVRS_128),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_MOVRS_256),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_AVX10_MOVRS_512), cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VTX),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SMAP),
+                  instruction->name_id == CDISASM_X86_NAME_MOVNTDQA && instruction->form_id == UINT16_C(1690) &&
+                      cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_SSE4),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VIA_PADLOCK_AES),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VIA_PADLOCK_MONTMUL),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VIA_PADLOCK_RNG),
+                  cdisasm_instruction_has_x86_group(instruction, CDISASM_X86_GROUP_VIA_PADLOCK_SHA)))) {
 #else
     if (x86_instruction_decode_flags(code, instruction) != CDISASM_X86_DECODE_FLAG_BASE) {
 #endif
