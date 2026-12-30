@@ -457,6 +457,11 @@ typedef uint8_t cdisasm_arm_pstate_field_id;
 /* Type-specific operand flags. They deliberately reuse the common flag byte. */
 #define CDISASM_ARM_OPERAND_FLAG_PREDICATE_MERGE UINT8_C(1)
 #define CDISASM_ARM_OPERAND_FLAG_PREDICATE_ZERO UINT8_C(2)
+/** A32/T32 vector lists. For all-lanes loads imm is the alignment in bits (0 if omitted). */
+#define CDISASM_ARM_OPERAND_FLAG_ALL_LANES UINT8_C(1)
+#define CDISASM_ARM_OPERAND_FLAG_LIST_STRIDE_TWO UINT8_C(2)
+/** For single-lane A32/T32 lists, imm holds the index and the upper nibble holds alignment in bits. */
+#define CDISASM_ARM_OPERAND_LIST_ALIGNMENT_MASK UINT8_C(0xf0)
 #define CDISASM_ARM_OPERAND_FLAG_HAS_LANE UINT8_C(4)
 #define CDISASM_ARM_OPERAND_FLAG_WRITEBACK UINT8_C(8)
 /** Predicate register carries an architectural element suffix such as .b. */

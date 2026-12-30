@@ -4,6 +4,7 @@
 #include "arm_generated_decoder.h"
 #include "arm_generated_formatter.h"
 #include "arm_pstate_msr_format.h"
+#include "arm_vfp_system.h"
 
 #if USE_DISASM_FORMAT && USE_ARCH_ARM
 
@@ -921,6 +922,16 @@ static int arm_valid_vector_layout(const cdisasm_arm_instruction *instruction, c
     return operand->reg >= CDISASM_ARM_REG_Q0 && operand->reg <= CDISASM_ARM_REG_Q15 && operand->size == 16u;
 }
 
+static int arm_is_mops_name(cdisasm_arm_name_id id)
+{
+    return (id >= CDISASM_ARM_NAME_CPYFP && id <= CDISASM_ARM_NAME_SETE) ||
+           (id >= CDISASM_ARM_NAME_CPYE && id <= CDISASM_ARM_NAME_CPYPWTWN) ||
+           id == CDISASM_ARM_NAME_SETEN || id == CDISASM_ARM_NAME_SETET || id == CDISASM_ARM_NAME_SETETN ||
+           (id >= CDISASM_ARM_NAME_SETGE && id <= CDISASM_ARM_NAME_SETGMTN) ||
+           (id >= CDISASM_ARM_NAME_SETGP && id <= CDISASM_ARM_NAME_SETMTN) ||
+           (id >= CDISASM_ARM_NAME_SETPN && id <= CDISASM_ARM_NAME_SETPTN);
+}
+
 static int arm_valid_register_operand(const cdisasm_arm_instruction *instruction, const cdisasm_arm_operand *operand)
 {
     int is_simd = (instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_SIMD) != 0;
@@ -996,7 +1007,7 @@ static int arm_valid_register_operand(const cdisasm_arm_instruction *instruction
     if (!arm_valid_register_id(operand->reg) || operand->base_reg != CDISASM_ARM_REG_NONE || operand->index_reg != CDISASM_ARM_REG_NONE || operand->register_list != 0u ||
         operand->address != 0u || (!is_advsimd_element_lane && operand->imm != 0u) ||
         (!is_advsimd_element_lane && operand->flags != CDISASM_OPERAND_FLAG_NONE &&
-         !(operand->flags == CDISASM_ARM_OPERAND_FLAG_WRITEBACK && instruction->name_id >= CDISASM_ARM_NAME_CPYFP && instruction->name_id <= CDISASM_ARM_NAME_SETE)) ||
+         !(operand->flags == CDISASM_ARM_OPERAND_FLAG_WRITEBACK && arm_is_mops_name(instruction->name_id))) ||
         !arm_valid_shift(operand->shift_type, operand->shift_amount) || operand->shift_type == CDISASM_ARM_SHIFT_MSL) {
         return 0;
     }
@@ -1454,7 +1465,7 @@ static int arm_valid_vector_list_operand(const cdisasm_arm_instruction *instruct
          instruction->name_id == CDISASM_ARM_NAME_FLDMDBX || instruction->name_id == CDISASM_ARM_NAME_FLDMIAX || instruction->name_id == CDISASM_ARM_NAME_FSTMDBX ||
          instruction->name_id == CDISASM_ARM_NAME_FSTMIAX || instruction->name_id == CDISASM_ARM_NAME_VPOP || instruction->name_id == CDISASM_ARM_NAME_VPUSH);
     int fixed_structure = instruction->form_id >= UINT16_C(4573) && instruction->form_id <= UINT16_C(4614);
-    int replicate_structure = instruction->isa_id == CDISASM_ARM_ISA_A64 && instruction->form_id >= UINT16_C(4639) && instruction->form_id <= UINT16_C(4651) &&
+    int replicate_structure = instruction->isa_id == CDISASM_ARM_ISA_A64 && instruction->form_id >= UINT16_C(4639) && instruction->form_id <= UINT16_C(4723) &&
                               (instruction->name_id == CDISASM_ARM_NAME_LD1R || instruction->name_id == CDISASM_ARM_NAME_LD2R ||
                                instruction->name_id == CDISASM_ARM_NAME_LD3R || instruction->name_id == CDISASM_ARM_NAME_LD4R);
     int lane_structure = instruction->form_id >= UINT16_C(4615) && instruction->form_id <= UINT16_C(4724) && !replicate_structure &&
@@ -1475,12 +1486,24 @@ static int arm_valid_vector_list_operand(const cdisasm_arm_instruction *instruct
 
     if (a32_structure) {
         int lane = (operand->flags & CDISASM_ARM_OPERAND_FLAG_HAS_LANE) != 0u;
+        int all = (operand->flags & CDISASM_ARM_OPERAND_FLAG_ALL_LANES) != 0u;
+        unsigned stride = (operand->flags & CDISASM_ARM_OPERAND_FLAG_LIST_STRIDE_TWO) ? 2u : 1u;
+        if (lane) {
+            unsigned alignment = operand->flags & CDISASM_ARM_OPERAND_LIST_ALIGNMENT_MASK;
+            if (all || (operand->flags & CDISASM_ARM_OPERAND_FLAG_WRITEBACK) || element_size > 4u ||
+                (stride == 2u && (count == 1u || element_size == 1u))) return 0;
+            if (alignment && (count == 3u || (count == 1u && element_size == 1u) ||
+                (alignment != count * element_size * 8u && !(alignment == 64u && count == 4u && element_size == 4u)))) return 0;
+        }
+        if (all && (instruction->name_id < CDISASM_ARM_NAME_VLD1 || instruction->name_id > CDISASM_ARM_NAME_VLD4 ||
+                    (operand->flags & ~3u) || operand->imm > 128u || element_size > 4u)) return 0;
         return (instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_SIMD) != 0u && operand->reg >= CDISASM_ARM_REG_D0 && operand->reg <= CDISASM_ARM_REG_D31 &&
                count >= 1u && count <= 4u && (element_size == 1u || element_size == 2u || element_size == 4u || element_size == 8u) &&
                operand->base_reg == CDISASM_ARM_REG_NONE && operand->index_reg == CDISASM_ARM_REG_NONE && operand->address == 0u &&
-               (lane ? operand->imm < 8u / element_size : operand->imm == 0u) && operand->size == 8u &&
-               operand->flags == (lane ? CDISASM_ARM_OPERAND_FLAG_HAS_LANE : 0u) && operand->scale == 8u / element_size &&
-               operand->shift_type == CDISASM_ARM_SHIFT_NONE && operand->shift_amount == 0u;
+               (all || (lane ? operand->imm < 8u / element_size : operand->imm == 0u)) && operand->size == 8u &&
+               (all || lane || operand->flags == 0u) && operand->scale == 8u / element_size &&
+               operand->shift_type == CDISASM_ARM_SHIFT_NONE && operand->shift_amount == 0u &&
+               (unsigned)(operand->reg - CDISASM_ARM_REG_D0) + (count - 1u) * stride < 32u;
     }
 
     if (a32_vfp_multiple) {
@@ -1721,8 +1744,9 @@ static int arm_valid_system_operand(const cdisasm_arm_instruction *instruction, 
 
     if (operand->type == CDISASM_ARM_OPERAND_SYSTEM_REGISTER) {
         if (instruction->name_id == CDISASM_ARM_NAME_VMRS || instruction->name_id == CDISASM_ARM_NAME_VMSR) {
-            maximum = UINT64_C(0);
-            valid_name = instruction->isa_id == CDISASM_ARM_ISA_A32 || instruction->isa_id == CDISASM_ARM_ISA_T32;
+            maximum = UINT64_C(15);
+            valid_name = (instruction->isa_id == CDISASM_ARM_ISA_A32 || instruction->isa_id == CDISASM_ARM_ISA_T32) &&
+                         arm_vfp_system_valid(operand->imm, instruction->name_id == CDISASM_ARM_NAME_VMRS);
         } else if ((instruction->isa_id == CDISASM_ARM_ISA_A32 || instruction->isa_id == CDISASM_ARM_ISA_T32) &&
                    (instruction->name_id == CDISASM_ARM_NAME_MRS || instruction->name_id == CDISASM_ARM_NAME_MSR)) {
             int m_profile_mrs = instruction->isa_id == CDISASM_ARM_ISA_T32 && instruction->name_id == CDISASM_ARM_NAME_MRS &&
@@ -6964,15 +6988,14 @@ static int arm_valid_advsimd_multiply_element_schema(const cdisasm_arm_instructi
 
 static int arm_valid_advsimd_dot_element_schema(const cdisasm_arm_instruction *i)
 {
-    static const uint32_t masks[4] = {0xbf00f400, 0xbf00f400, 0xbfc0f400, 0xbfc0f400};
-    static const uint32_t vals[4] = {0x0f00e000, 0x2f00e000, 0x0f00f000, 0x0f80f000};
+    static const uint32_t vals[4] = {0x0f80e000, 0x2f80e000, 0x0f00f000, 0x0f80f000};
     static const uint16_t forms[4] = {6252, 6274, 6257, 6266};
     static const cdisasm_arm_name_id names[4] = {CDISASM_ARM_NAME_SDOT, CDISASM_ARM_NAME_UDOT, CDISASM_ARM_NAME_SUDOT, CDISASM_ARM_NAME_USDOT};
     uint32_t w = i->raw_instruction;
     unsigned x, rd = w & 31u, rn = (w >> 5) & 31u, rm = ((w >> 20) & 1u) * 16u + ((w >> 16) & 15u), lane = ((w >> 11) & 1u) * 2u + ((w >> 21) & 1u);
     uint8_t vs = (w & 0x40000000) ? 16u : 8u;
     int fc = i->form_id == 6252 || i->form_id == 6274 || i->form_id == 6257 || i->form_id == 6266;
-    for (x = 0; x < 4u && ((w & masks[x]) != vals[x]); ++x) {
+    for (x = 0; x < 4u && ((w & UINT32_C(0xbfc0f400)) != vals[x]); ++x) {
     }
     if (i->isa_id != CDISASM_ARM_ISA_A64) x = 4u;
     if (x == 4u && !fc) return 1;
@@ -11404,7 +11427,7 @@ static int arm_valid_a64_add_sub_extended_schema(const cdisasm_arm_instruction *
     uint32_t w = i->raw_instruction;
     unsigned sf = w >> 31, sub = (w >> 30) & 1, set = (w >> 29) & 1, rm = (w >> 16) & 31, option = (w >> 13) & 7, amount = (w >> 10) & 7, rn = (w >> 5) & 31, rd = w & 31;
     uint16_t expected = (uint16_t)(5678 + sf * 4 + sub * 2 + set);
-    int alias = set && rd == 31, raw = i->isa_id == CDISASM_ARM_ISA_A64 && (w & UINT32_C(0x1f200000)) == UINT32_C(0x0b200000) && amount <= 4,
+    int alias = set && rd == 31, raw = i->isa_id == CDISASM_ARM_ISA_A64 && (w & UINT32_C(0x1fe00000)) == UINT32_C(0x0b200000) && amount <= 4,
         form = i->isa_id == CDISASM_ARM_ISA_A64 && i->form_id >= 5678 && i->form_id <= 5685;
     uint8_t size = sf ? 8 : 4;
     const cdisasm_arm_operand *d = &i->operand[0], *n = &i->operand[alias ? 0 : 1], *m = &i->operand[alias ? 1 : 2];
@@ -13855,16 +13878,105 @@ static int arm_name_accepts_flag_suffix(cdisasm_arm_name_id name_id)
 static int arm_a32_vector_name_has_datatype(cdisasm_arm_name_id name_id)
 {
     return name_id == CDISASM_ARM_NAME_VADD || name_id == CDISASM_ARM_NAME_VSUB || name_id == CDISASM_ARM_NAME_VMUL || name_id == CDISASM_ARM_NAME_VMLA ||
-           name_id == CDISASM_ARM_NAME_VMLS;
+           name_id == CDISASM_ARM_NAME_VMLS || name_id == CDISASM_ARM_NAME_VFMA || name_id == CDISASM_ARM_NAME_VFMS;
 }
 
 static int arm_a32_scalar_fp_name_has_datatype(cdisasm_arm_name_id name_id)
 {
     return name_id == CDISASM_ARM_NAME_VADD || name_id == CDISASM_ARM_NAME_VSUB || name_id == CDISASM_ARM_NAME_VMUL || name_id == CDISASM_ARM_NAME_VDIV ||
-           name_id == CDISASM_ARM_NAME_VMLA || name_id == CDISASM_ARM_NAME_VMLS;
+           name_id == CDISASM_ARM_NAME_VMLA || name_id == CDISASM_ARM_NAME_VMLS ||
+           name_id == CDISASM_ARM_NAME_VNMUL || name_id == CDISASM_ARM_NAME_VNMLA || name_id == CDISASM_ARM_NAME_VNMLS ||
+           name_id == CDISASM_ARM_NAME_VFMA || name_id == CDISASM_ARM_NAME_VFMS || name_id == CDISASM_ARM_NAME_VFNMA ||
+           name_id == CDISASM_ARM_NAME_VFNMS || name_id == CDISASM_ARM_NAME_VMINNM || name_id == CDISASM_ARM_NAME_VMAXNM ||
+           name_id == CDISASM_ARM_NAME_VSELEQ || name_id == CDISASM_ARM_NAME_VSELVS || name_id == CDISASM_ARM_NAME_VSELGE ||
+           name_id == CDISASM_ARM_NAME_VSELGT;
 }
 
-/* Typed A32/T32 forms. T32 raw instructions keep the fetched low
+static void arm_a32_scalar_type(arm_text_writer *writer, const char *type, unsigned bytes, int uppercase)
+{
+    arm_writer_putc(writer, '.');
+    arm_writer_puts_mnemonic(writer, type, uppercase);
+    arm_writer_decimal(writer, bytes * 8u);
+}
+
+/* Scalar VFP places condition codes before the type. The integer width
+ * of in-place fixed-point VCVT is independent of the register width. */
+static void arm_a32_scalar_datatype(arm_text_writer *writer, const cdisasm_arm_instruction *instruction, int uppercase)
+{
+    if (instruction->operand_count < 2u || !(instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT)) return;
+    const cdisasm_arm_operand *op = instruction->operand;
+    const uint32_t raw = instruction->raw_instruction;
+    const uint32_t word = instruction->isa_id == CDISASM_ARM_ISA_T32 ? (raw << 16) | (raw >> 16) : raw;
+    const unsigned operation = (word >> 16) & 15u;
+    unsigned bytes = op[0].size, from = op[1].size;
+    const char *dest_type = "f", *source_type = NULL;
+    switch (instruction->name_id) {
+        case CDISASM_ARM_NAME_VCVT:
+        case CDISASM_ARM_NAME_VCVTR:
+            source_type = "f";
+            if (instruction->operand_count == 3u) {
+                unsigned width = (word & 128u) ? 4u : 2u;
+                const char *integer = (operation & 1u) ? "u" : "s";
+                if (operation & 4u) {
+                    dest_type = integer;
+                    bytes = width;
+                } else {
+                    source_type = integer;
+                    from = width;
+                }
+            } else if (operation == 8u) source_type = (word & 128u) ? "s" : "u";
+            else if (operation == 12u || operation == 13u) dest_type = operation == 13u ? "s" : "u";
+            break;
+        case CDISASM_ARM_NAME_VCVTA: case CDISASM_ARM_NAME_VCVTN:
+        case CDISASM_ARM_NAME_VCVTP: case CDISASM_ARM_NAME_VCVTM:
+            dest_type = (word & 128u) ? "s" : "u";
+            source_type = "f";
+            break;
+        case CDISASM_ARM_NAME_VJCVT:
+            dest_type = "s";
+            source_type = "f";
+            break;
+        case CDISASM_ARM_NAME_VCVTB: case CDISASM_ARM_NAME_VCVTT:
+            if (((word >> 8) & 3u) == 1u) dest_type = "bf";
+            source_type = "f";
+            break;
+        case CDISASM_ARM_NAME_VMOV:
+            if (instruction->operand_count != 2u) return;
+            if (bytes == 2u || from == 2u) bytes = 2u;
+            else if (word & 16u) return; /* untyped core-register transfer */
+            break;
+        case CDISASM_ARM_NAME_VINS: case CDISASM_ARM_NAME_VMOVX:
+            bytes = 2u;
+            break;
+        case CDISASM_ARM_NAME_VCMP: case CDISASM_ARM_NAME_VCMPE:
+        case CDISASM_ARM_NAME_VABS: case CDISASM_ARM_NAME_VNEG: case CDISASM_ARM_NAME_VSQRT:
+        case CDISASM_ARM_NAME_VRINTA: case CDISASM_ARM_NAME_VRINTN: case CDISASM_ARM_NAME_VRINTP:
+        case CDISASM_ARM_NAME_VRINTM: case CDISASM_ARM_NAME_VRINTR: case CDISASM_ARM_NAME_VRINTZ:
+        case CDISASM_ARM_NAME_VRINTX:
+            break;
+        default:
+            if (!arm_a32_scalar_fp_name_has_datatype(instruction->name_id)) return;
+    }
+    arm_a32_scalar_type(writer, dest_type, bytes, uppercase);
+    if (source_type) arm_a32_scalar_type(writer, source_type, from, uppercase);
+}
+
+/* VEXT encodes a byte offset. Spell it in units of the largest
+ * element that divides this offset, without changing the decoded bytes. */
+static uint8_t arm_a32_extract_width(const cdisasm_arm_instruction *instruction)
+{
+    uint8_t width = instruction->operand[0].size == 16u ? 8u : 4u;
+    while (instruction->operand[3].imm & (width - 1u)) width >>= 1;
+    return width;
+}
+
+static int arm_a32_zero_comparison(cdisasm_arm_name_id name)
+{
+    return name == CDISASM_ARM_NAME_VCEQ || name == CDISASM_ARM_NAME_VCGT || name == CDISASM_ARM_NAME_VCGE ||
+           name == CDISASM_ARM_NAME_VCLT || name == CDISASM_ARM_NAME_VCLE;
+}
+
+/* Typed A32/T32 vector forms. T32 raw instructions keep the fetched low
  * halfword first, and the NEON U bit occupies bit 28 instead of 24. */
 static void arm_a32_extra_datatype(arm_text_writer *writer, const cdisasm_arm_instruction *instruction, int uppercase)
 {
@@ -13872,38 +13984,195 @@ static void arm_a32_extra_datatype(arm_text_writer *writer, const cdisasm_arm_in
     const int thumb = instruction->isa_id == CDISASM_ARM_ISA_T32;
     const uint32_t raw = instruction->raw_instruction;
     const uint32_t word = thumb ? (raw << 16) | (raw >> 16) : raw;
-    const int simd = (instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_SIMD) != 0u;
     const int fp = (instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT) != 0u;
     const cdisasm_arm_name_id name = instruction->name_id;
     const int u = (word >> (thumb ? 28u : 24u)) & 1u;
-    uint8_t bytes = simd ? CDISASM_ARM_VECTOR_ELEMENT_SIZE(op) : op[0].size;
+    const uint8_t count = instruction->operand_count;
+    uint8_t bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(op);
     char type = fp ? 'f' : 'i';
 
-    if (instruction->operand_count < 2u || (!simd && !fp)) return;
-    if (name == CDISASM_ARM_NAME_VCVT || name == CDISASM_ARM_NAME_VCVTR) {
-        const unsigned operation = (word >> 16) & 15u;
-        if (simd || instruction->operand_count != 2u || (operation != 7u && operation != 8u && operation != 12u && operation != 13u)) return;
-        arm_writer_putc(writer, '.');
-        arm_writer_putc_mnemonic(writer, operation < 12u ? 'f' : operation == 13u ? 's' : 'u', uppercase);
-        arm_writer_decimal(writer, op[0].size * 8u);
-        arm_writer_putc(writer, '.');
-        arm_writer_putc_mnemonic(writer, operation != 8u ? 'f' : (word & 128u) ? 's' : 'u', uppercase);
-        arm_writer_decimal(writer, op[1].size * 8u);
-        return;
+    if (count < 2u) return;
+    switch (name) {
+        case CDISASM_ARM_NAME_VCVT:
+        case CDISASM_ARM_NAME_VCVTA:
+        case CDISASM_ARM_NAME_VCVTN:
+        case CDISASM_ARM_NAME_VCVTP:
+        case CDISASM_ARM_NAME_VCVTM:
+            {
+                const int fixed = count == 3u;
+                const int to_integer = name != CDISASM_ARM_NAME_VCVT || (word & 0x100u) != 0u;
+                const uint8_t from = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[1]);
+                const char integer = (fixed ? u : (word & 0x80u) != 0u) ? 'u' : 's';
+                const int both_fp = bytes != from;
+                arm_writer_putc(writer, '.');
+                if (both_fp && (word & UINT32_C(0x003f0fd0)) == UINT32_C(0x00360640)) arm_writer_putc_mnemonic(writer, 'b', uppercase);
+                arm_writer_putc_mnemonic(writer, both_fp || !to_integer ? 'f' : integer, uppercase);
+                arm_writer_decimal(writer, bytes * 8u);
+                arm_writer_putc(writer, '.');
+                arm_writer_putc_mnemonic(writer, both_fp || to_integer ? 'f' : integer, uppercase);
+                arm_writer_decimal(writer, from * 8u);
+                return;
+            }
+        case CDISASM_ARM_NAME_VMOV:
+            if ((op[0].flags | op[1].flags) & CDISASM_ARM_OPERAND_FLAG_HAS_LANE) {
+                const int to_core = (op[1].flags & CDISASM_ARM_OPERAND_FLAG_HAS_LANE) != 0u;
+                bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[to_core]);
+                type = to_core && bytes < 4u ? ((word >> 23) & 1u ? 'u' : 's') : 0;
+            } else if (op[1].type != CDISASM_OPERAND_IMMEDIATE) return;
+            break;
+        case CDISASM_ARM_NAME_VMVN:
+        case CDISASM_ARM_NAME_VBIC:
+        case CDISASM_ARM_NAME_VORR:
+            if (op[1].type != CDISASM_OPERAND_IMMEDIATE) return;
+            break;
+        case CDISASM_ARM_NAME_VEXT:
+            if (count != 4u) return;
+            bytes = arm_a32_extract_width(instruction);
+            type = 0;
+            break;
+        case CDISASM_ARM_NAME_VTRN:
+        case CDISASM_ARM_NAME_VUZP:
+        case CDISASM_ARM_NAME_VZIP:
+        case CDISASM_ARM_NAME_VREV16:
+        case CDISASM_ARM_NAME_VREV32:
+        case CDISASM_ARM_NAME_VREV64:
+        case CDISASM_ARM_NAME_VTST:
+        case CDISASM_ARM_NAME_VCNT:
+        case CDISASM_ARM_NAME_VDUP:
+        case CDISASM_ARM_NAME_VSLI:
+        case CDISASM_ARM_NAME_VSRI:
+        case CDISASM_ARM_NAME_VTBL:
+        case CDISASM_ARM_NAME_VTBX:
+            type = 0;
+            break;
+        case CDISASM_ARM_NAME_VCEQ:
+        case CDISASM_ARM_NAME_VCLZ:
+        case CDISASM_ARM_NAME_VPADD:
+        case CDISASM_ARM_NAME_VACGE:
+        case CDISASM_ARM_NAME_VACGT:
+        case CDISASM_ARM_NAME_VRECPS:
+        case CDISASM_ARM_NAME_VRSQRTS:
+        case CDISASM_ARM_NAME_VMINNM:
+        case CDISASM_ARM_NAME_VMAXNM:
+        case CDISASM_ARM_NAME_VRINTN:
+        case CDISASM_ARM_NAME_VRINTX:
+        case CDISASM_ARM_NAME_VRINTA:
+        case CDISASM_ARM_NAME_VRINTZ:
+        case CDISASM_ARM_NAME_VRINTM:
+        case CDISASM_ARM_NAME_VRINTP:
+            break;
+        case CDISASM_ARM_NAME_VRECPE:
+        case CDISASM_ARM_NAME_VRSQRTE:
+            if (!fp) type = 'u';
+            break;
+        case CDISASM_ARM_NAME_VABS:
+        case CDISASM_ARM_NAME_VNEG:
+        case CDISASM_ARM_NAME_VQABS:
+        case CDISASM_ARM_NAME_VQNEG:
+        case CDISASM_ARM_NAME_VCLS:
+        case CDISASM_ARM_NAME_VQSHLU:
+        case CDISASM_ARM_NAME_VQDMULH:
+        case CDISASM_ARM_NAME_VQRDMULH:
+        case CDISASM_ARM_NAME_VQRDMLAH:
+        case CDISASM_ARM_NAME_VQRDMLSH:
+        case CDISASM_ARM_NAME_VCGT:
+        case CDISASM_ARM_NAME_VCGE:
+        case CDISASM_ARM_NAME_VCLT:
+        case CDISASM_ARM_NAME_VCLE:
+            if (!fp) type = count == 3u && arm_a32_zero_comparison(name) && u ? 'u' : 's';
+            break;
+        case CDISASM_ARM_NAME_VSHL:
+            if (count == 3u && op[2].type == CDISASM_OPERAND_REGISTER) type = u ? 'u' : 's';
+            break;
+        case CDISASM_ARM_NAME_VHADD:
+        case CDISASM_ARM_NAME_VHSUB:
+        case CDISASM_ARM_NAME_VRHADD:
+        case CDISASM_ARM_NAME_VABA:
+        case CDISASM_ARM_NAME_VABD:
+        case CDISASM_ARM_NAME_VQSHL:
+        case CDISASM_ARM_NAME_VRSRA:
+        case CDISASM_ARM_NAME_VSRA:
+        case CDISASM_ARM_NAME_VSHR:
+        case CDISASM_ARM_NAME_VRSHR:
+        case CDISASM_ARM_NAME_VQADD:
+        case CDISASM_ARM_NAME_VQSUB:
+        case CDISASM_ARM_NAME_VQRSHL:
+        case CDISASM_ARM_NAME_VRSHL:
+        case CDISASM_ARM_NAME_VPMIN:
+        case CDISASM_ARM_NAME_VPMAX:
+        case CDISASM_ARM_NAME_VMIN:
+        case CDISASM_ARM_NAME_VMAX:
+            if (!fp) type = u ? 'u' : 's';
+            break;
+        case CDISASM_ARM_NAME_VCADD:
+        case CDISASM_ARM_NAME_VCMLA:
+            break;
+        case CDISASM_ARM_NAME_VFMAL:
+        case CDISASM_ARM_NAME_VFMSL:
+            bytes = 2u;
+            break;
+        case CDISASM_ARM_NAME_VDOT:
+        case CDISASM_ARM_NAME_VMMLA:
+            arm_writer_puts_mnemonic(writer, ".bf16", uppercase);
+            return;
+        case CDISASM_ARM_NAME_VSDOT:
+        case CDISASM_ARM_NAME_VUDOT:
+        case CDISASM_ARM_NAME_VSUDOT:
+        case CDISASM_ARM_NAME_VUSDOT:
+        case CDISASM_ARM_NAME_VSMMLA:
+        case CDISASM_ARM_NAME_VUMMLA:
+        case CDISASM_ARM_NAME_VUSMMLA:
+            type = name == CDISASM_ARM_NAME_VUDOT || name == CDISASM_ARM_NAME_VSUDOT || name == CDISASM_ARM_NAME_VUMMLA ? 'u' : 's';
+            bytes = 1u;
+            break;
+        /* Widening and narrowing operations name the input type. */
+        case CDISASM_ARM_NAME_VMLAL:
+        case CDISASM_ARM_NAME_VMLSL:
+        case CDISASM_ARM_NAME_VMULL:
+        case CDISASM_ARM_NAME_VADDL:
+        case CDISASM_ARM_NAME_VSUBL:
+        case CDISASM_ARM_NAME_VADDW:
+        case CDISASM_ARM_NAME_VSUBW:
+        case CDISASM_ARM_NAME_VABDL:
+        case CDISASM_ARM_NAME_VABAL:
+            if (count != 3u) return;
+            bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[2]);
+            if (name == CDISASM_ARM_NAME_VMULL && (word & 0x0f00u) == 0x0e00u) type = 'p';
+            else type = u ? 'u' : 's';
+            break;
+        case CDISASM_ARM_NAME_VQDMLAL:
+        case CDISASM_ARM_NAME_VQDMLSL:
+        case CDISASM_ARM_NAME_VQDMULL:
+        case CDISASM_ARM_NAME_VQSHRUN:
+        case CDISASM_ARM_NAME_VQRSHRUN:
+        case CDISASM_ARM_NAME_VQMOVUN:
+            bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[1]);
+            type = 's';
+            break;
+        case CDISASM_ARM_NAME_VMOVL:
+        case CDISASM_ARM_NAME_VQSHRN:
+        case CDISASM_ARM_NAME_VQRSHRN:
+        case CDISASM_ARM_NAME_VSHLL:
+            bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[1]);
+            if (name != CDISASM_ARM_NAME_VSHLL || count != 3u || op[2].imm != bytes * 8u) type = u ? 'u' : 's';
+            break;
+        case CDISASM_ARM_NAME_VPADDL:
+        case CDISASM_ARM_NAME_VPADAL:
+        case CDISASM_ARM_NAME_VQMOVN:
+            bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[1]);
+            type = (word & (name == CDISASM_ARM_NAME_VQMOVN ? 0x40u : 0x80u)) ? 'u' : 's';
+            break;
+        case CDISASM_ARM_NAME_VSHRN:
+        case CDISASM_ARM_NAME_VRSHRN:
+        case CDISASM_ARM_NAME_VMOVN:
+        case CDISASM_ARM_NAME_VADDHN:
+        case CDISASM_ARM_NAME_VSUBHN:
+        case CDISASM_ARM_NAME_VRADDHN:
+        case CDISASM_ARM_NAME_VRSUBHN:
+            bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[1]);
+            break;
+        default: return;
     }
-    if (name == CDISASM_ARM_NAME_VMOV && simd && ((op[0].flags | op[1].flags) & CDISASM_ARM_OPERAND_FLAG_HAS_LANE)) {
-        const int to_core = (op[1].flags & CDISASM_ARM_OPERAND_FLAG_HAS_LANE) != 0u;
-        bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[to_core]);
-        type = to_core && bytes < 4u ? ((word >> 23) & 1u ? 'u' : 's') : 0;
-    } else if (simd && (name == CDISASM_ARM_NAME_VPMIN || name == CDISASM_ARM_NAME_VPMAX ||
-                        name == CDISASM_ARM_NAME_VMIN || name == CDISASM_ARM_NAME_VMAX)) {
-        if (!fp) type = u ? 'u' : 's';
-    } else if (simd && (name == CDISASM_ARM_NAME_VCEQ ||
-                        (op[1].type == CDISASM_OPERAND_IMMEDIATE && (name == CDISASM_ARM_NAME_VMOV ||
-                         name == CDISASM_ARM_NAME_VMVN || name == CDISASM_ARM_NAME_VBIC || name == CDISASM_ARM_NAME_VORR)))) {
-        /* Integer or floating element size from the decoder. */
-    } else if (simd || (name != CDISASM_ARM_NAME_VCMP && name != CDISASM_ARM_NAME_VCMPE &&
-                        name != CDISASM_ARM_NAME_VABS && name != CDISASM_ARM_NAME_VNEG && name != CDISASM_ARM_NAME_VSQRT)) return;
     if (!bytes) return;
     arm_writer_putc(writer, '.');
     if (type) arm_writer_putc_mnemonic(writer, type, uppercase);
@@ -14107,13 +14376,18 @@ static void arm_format_mnemonic(arm_text_writer *writer, const cdisasm_arm_instr
                arm_a32_vector_name_has_datatype(instruction->name_id)) {
         uint8_t element_size = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&instruction->operand[0]);
 
-        arm_writer_putc(writer, '.');
-        arm_writer_putc_mnemonic(writer, (instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT) != 0u ? 'f' : 'i', uppercase);
-        arm_writer_decimal(writer, (uint64_t)element_size * UINT64_C(8));
-    } else if (instruction->isa_id != CDISASM_ARM_ISA_A64 && (instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT) != 0u &&
-               (instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_SIMD) == 0u && arm_a32_scalar_fp_name_has_datatype(instruction->name_id)) {
-        arm_writer_puts(writer, ".f");
-        arm_writer_decimal(writer, (uint64_t)instruction->operand[0].size * UINT64_C(8));
+        const uint32_t raw = instruction->raw_instruction;
+        const uint32_t word = instruction->isa_id == CDISASM_ARM_ISA_T32 ? (raw << 16) | (raw >> 16) : raw;
+        if (instruction->name_id == CDISASM_ARM_NAME_VFMA && (word & UINT32_C(0xfdb00f10)) == UINT32_C(0xfc300810)) {
+            arm_writer_puts_mnemonic(writer, (word & 0x40u) ? "t.bf16" : "b.bf16", uppercase);
+        } else {
+            const int polynomial = instruction->name_id == CDISASM_ARM_NAME_VMUL &&
+                (word & UINT32_C(0xffb00f10)) == (instruction->isa_id == CDISASM_ARM_ISA_T32 ? UINT32_C(0xff000910) : UINT32_C(0xf3000910));
+            arm_writer_putc(writer, '.');
+            arm_writer_putc_mnemonic(writer, polynomial ? 'p' :
+                (instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT) != 0u ? 'f' : 'i', uppercase);
+            arm_writer_decimal(writer, (uint64_t)element_size * UINT64_C(8));
+        }
     } else if ((instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_APPLE_MUL53) != 0u) {
         const cdisasm_arm_operand *operand = &instruction->operand[0];
 
@@ -14128,7 +14402,10 @@ static void arm_format_mnemonic(arm_text_writer *writer, const cdisasm_arm_instr
         }
         arm_writer_puts_mnemonic(writer, arm_condition_names[instruction->condition], uppercase);
     }
-    if (instruction->isa_id != CDISASM_ARM_ISA_A64) arm_a32_extra_datatype(writer, instruction, uppercase);
+    if (instruction->isa_id != CDISASM_ARM_ISA_A64) {
+        if (instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_SIMD) arm_a32_extra_datatype(writer, instruction, uppercase);
+        else arm_a32_scalar_datatype(writer, instruction, uppercase);
+    }
     if (arm_is_fp16_scalar_memory(instruction)) {
         /* A32/T32 FP16 transfers name the architectural S register and
          * put the half precision on the mnemonic, despite the ABI's H
@@ -14285,9 +14562,8 @@ static uint64_t arm_immediate_display_value(const cdisasm_arm_instruction *instr
 }
 
 #if USE_EXTRA_OPCODES
-static void arm_format_sve_fp_modified_immediate(arm_text_writer *writer, uint32_t word)
+static void arm_format_fp_modified_immediate(arm_text_writer *writer, unsigned encoded, int trim)
 {
-    unsigned encoded = (word >> 5) & 255u;
     unsigned fraction_numerator = 16u + (encoded & 15u);
     int exponent = ((encoded >> 6) & 1u) != 0u ? -3 : 1;
     uint64_t scaled;
@@ -14313,6 +14589,7 @@ static void arm_format_sve_fp_modified_immediate(arm_text_writer *writer, uint32
     for (digit = 0u; digit < 8u; ++digit) {
         arm_writer_putc(writer, (char)('0' + fraction / divisor));
         fraction %= divisor;
+        if (trim && !fraction) break;
         divisor /= UINT64_C(10);
     }
 }
@@ -14336,6 +14613,23 @@ static void arm_format_immediate(arm_text_writer *writer, const cdisasm_arm_inst
     uint64_t value = arm_immediate_display_value(instruction, operand);
 
 #if USE_EXTRA_OPCODES
+    if (instruction->isa_id != CDISASM_ARM_ISA_A64 && (instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT)) {
+        if (instruction->name_id == CDISASM_ARM_NAME_VMOV && operand_index == 1u) {
+            /* VFPExpandImm replicates bit 6 in the exponent. The bottom
+             * three exponent bits and top four fraction bits recover imm7. */
+            unsigned bytes = (instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_SIMD) ? 4u :
+                             operand->size == 2u ? 2u : operand->size == 8u ? 8u : 4u;
+            unsigned fraction = bytes == 2u ? 10u : bytes == 4u ? 23u : 52u;
+            unsigned encoded = (unsigned)((value >> (fraction - 4u)) & 127u) | (unsigned)((value >> (8u * bytes - 8u)) & 128u);
+            arm_format_fp_modified_immediate(writer, encoded, 1);
+            return;
+        }
+        if (instruction->name_id == CDISASM_ARM_NAME_VCVT && operand_index == 2u) {
+            arm_writer_putc(writer, '#');
+            arm_writer_decimal(writer, value);
+            return;
+        }
+    }
     if ((instruction->form_id == UINT16_C(5860) || instruction->form_id == UINT16_C(5859) || instruction->form_id == UINT16_C(5871) ||
          instruction->form_id == UINT16_C(5873) || instruction->form_id == UINT16_C(5872) || instruction->form_id == UINT16_C(5874) ||
          instruction->form_id == UINT16_C(6223) || instruction->form_id == UINT16_C(6236) || instruction->form_id == UINT16_C(6238) ||
@@ -14465,7 +14759,7 @@ static void arm_format_immediate(arm_text_writer *writer, const cdisasm_arm_inst
         return;
     }
     if (instruction->form_id == UINT16_C(2632) && instruction->name_id == CDISASM_ARM_NAME_FMOV && operand_index == 1u) {
-        arm_format_sve_fp_modified_immediate(writer, instruction->raw_instruction);
+        arm_format_fp_modified_immediate(writer, (instruction->raw_instruction >> 5) & 255u, 0);
         return;
     }
     if ((instruction->form_id == UINT16_C(2559) || instruction->form_id == UINT16_C(2560)) && operand_index == 1u && value < 32u) {
@@ -14632,6 +14926,16 @@ static void arm_format_memory(arm_text_writer *writer, const cdisasm_arm_instruc
     if (operand->base_reg >= CDISASM_ARM_REG_Z0 && operand->base_reg <= CDISASM_ARM_REG_Z31) {
         arm_writer_puts(writer, sve_s_arrangement ? ".s" : ".d");
     }
+    if (instruction->isa_id != CDISASM_ARM_ISA_A64 && instruction->operand_count >= 2u &&
+        instruction->operand[0].type == CDISASM_ARM_OPERAND_VECTOR_REGISTER_LIST) {
+        const cdisasm_arm_operand *list = &instruction->operand[0];
+        uint64_t alignment = (list->flags & CDISASM_ARM_OPERAND_FLAG_ALL_LANES) ? list->imm :
+                             (list->flags & CDISASM_ARM_OPERAND_FLAG_HAS_LANE) ? list->flags & CDISASM_ARM_OPERAND_LIST_ALIGNMENT_MASK : 0u;
+        if (alignment) {
+            arm_writer_putc(writer, ':');
+            arm_writer_decimal(writer, alignment);
+        }
+    }
     if (!post_index && has_offset) {
         arm_writer_puts(writer, ", ");
         if (instruction->form_id >= UINT16_C(3243) && instruction->form_id <= UINT16_C(3258) && operand->index_reg == CDISASM_ARM_REG_NONE) {
@@ -14648,7 +14952,13 @@ static void arm_format_memory(arm_text_writer *writer, const cdisasm_arm_instruc
     arm_writer_putc(writer, ']');
     if (post_index) {
         arm_writer_puts(writer, ", ");
-        arm_format_memory_offset(writer, operand, 1);
+        if (instruction->form_id == 4702u || instruction->form_id == 4703u ||
+            instruction->form_id == 4722u || instruction->form_id == 4723u) {
+            arm_writer_putc(writer, '#');
+            arm_writer_decimal(writer, operand->imm);
+        } else {
+            arm_format_memory_offset(writer, operand, 1);
+        }
     } else if ((instruction->instruction_flags & (CDISASM_ARM_INSTRUCTION_FLAG_PRE_INDEX | CDISASM_ARM_INSTRUCTION_FLAG_WRITEBACK)) ==
                (CDISASM_ARM_INSTRUCTION_FLAG_PRE_INDEX | CDISASM_ARM_INSTRUCTION_FLAG_WRITEBACK)) {
         arm_writer_putc(writer, '!');
@@ -14810,6 +15120,8 @@ static void arm_format_vector_list(arm_text_writer *writer, const cdisasm_arm_in
     unsigned first = (unsigned)(operand->reg - (a32_d_registers ? CDISASM_ARM_REG_D0 : a32_s_registers ? CDISASM_ARM_REG_S0 : CDISASM_ARM_REG_V0));
     cdisasm_arm_reg_id register_base = a32_d_registers ? CDISASM_ARM_REG_D0 : a32_s_registers ? CDISASM_ARM_REG_S0 : CDISASM_ARM_REG_V0;
     unsigned index;
+    int all = a32_d_registers && (operand->flags & CDISASM_ARM_OPERAND_FLAG_ALL_LANES);
+    unsigned stride = a32_d_registers && (operand->flags & CDISASM_ARM_OPERAND_FLAG_LIST_STRIDE_TWO) ? 2u : 1u;
 
     arm_writer_putc(writer, '{');
     for (index = 0u; index < operand->register_list; ++index) {
@@ -14819,9 +15131,12 @@ static void arm_format_vector_list(arm_text_writer *writer, const cdisasm_arm_in
             arm_writer_puts(writer, ", ");
         }
         member.type = CDISASM_OPERAND_REGISTER;
-        member.reg = (cdisasm_arm_reg_id)(register_base + ((first + index) & 31u));
+        member.reg = (cdisasm_arm_reg_id)(register_base + ((first + index * stride) & 31u));
         member.register_list = 0u;
-        if ((operand->flags & CDISASM_ARM_OPERAND_FLAG_HAS_LANE) != 0u) {
+        if (all) {
+            arm_writer_puts(writer, arm_register_names[member.reg]);
+            arm_writer_puts(writer, "[]");
+        } else if ((operand->flags & CDISASM_ARM_OPERAND_FLAG_HAS_LANE) != 0u) {
             arm_writer_puts(writer, arm_register_names[member.reg]);
             if (a32_registers) {
                 arm_writer_putc(writer, '[');
@@ -15166,8 +15481,11 @@ static void arm_format_system_register(arm_text_writer *writer, const cdisasm_ar
         return;
     }
 
-    if (encoding == 0u && (instruction->name_id == CDISASM_ARM_NAME_VMRS || instruction->name_id == CDISASM_ARM_NAME_VMSR)) {
-        arm_writer_puts(writer, "fpscr");
+    if (instruction->name_id == CDISASM_ARM_NAME_VMRS || instruction->name_id == CDISASM_ARM_NAME_VMSR) {
+        static const char *const names[] = {
+            "fpsid", "fpscr", NULL, NULL, NULL, "mvfr2", "mvfr1", "mvfr0", "fpexc", "fpinst", "fpinst2"
+        };
+        arm_writer_puts(writer, names[encoding]);
         return;
     }
     if ((instruction->isa_id == CDISASM_ARM_ISA_A32 || instruction->isa_id == CDISASM_ARM_ISA_T32) &&
@@ -15394,9 +15712,13 @@ size_t CDISASM_CALL cdisasm_arm_format(const cdisasm_arm_instruction *instructio
         if (index != 0u) {
             arm_writer_puts(&writer, ", ");
         }
-        if (index == 0u && arm_is_fp16_scalar_memory(instruction)) {
+        /* Keep the width-specific public operand record. In AArch32
+         * a scalar half lives in an S register, including FP16 memory. */
+        const cdisasm_arm_operand *operand = &instruction->operand[index];
+        if (instruction->isa_id != CDISASM_ARM_ISA_A64 && operand->type == CDISASM_OPERAND_REGISTER &&
+            operand->size == 2u && operand->reg >= CDISASM_ARM_REG_H0 && operand->reg <= CDISASM_ARM_REG_H31) {
             arm_writer_putc(&writer, 's');
-            arm_writer_decimal(&writer, (uint64_t)(instruction->operand[0].reg - CDISASM_ARM_REG_H0));
+            arm_writer_decimal(&writer, (uint64_t)(operand->reg - CDISASM_ARM_REG_H0));
             continue;
         }
 #if USE_EXTRA_OPCODES
@@ -15463,8 +15785,12 @@ size_t CDISASM_CALL cdisasm_arm_format(const cdisasm_arm_instruction *instructio
         else if ((instruction->name_id == CDISASM_ARM_NAME_VCMP || instruction->name_id == CDISASM_ARM_NAME_VCMPE) &&
                  instruction->operand[index].type == CDISASM_OPERAND_IMMEDIATE && !instruction->operand[index].imm)
             arm_writer_puts(&writer, "#0");
-        else arm_format_operand(&writer, instruction, &instruction->operand[index], index);
-        if (instruction->name_id == CDISASM_ARM_NAME_VCEQ && index == 1u && display_operand_count == 2u)
+        else if (instruction->name_id == CDISASM_ARM_NAME_VEXT && index == 3u && instruction->isa_id != CDISASM_ARM_ISA_A64) {
+            cdisasm_arm_operand offset = instruction->operand[index];
+            offset.imm /= arm_a32_extract_width(instruction);
+            arm_format_operand(&writer, instruction, &offset, index);
+        } else arm_format_operand(&writer, instruction, &instruction->operand[index], index);
+        if (index == 1u && display_operand_count == 2u && arm_a32_zero_comparison(instruction->name_id))
             arm_writer_puts(&writer, ", #0");
 #if USE_EXTRA_OPCODES
         if (index == 3u && instruction->form_id == UINT16_C(2920) && instruction->name_id == CDISASM_ARM_NAME_FCMLA) {

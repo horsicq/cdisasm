@@ -16820,9 +16820,7 @@ static int decode_two_byte(x86_decoder *decoder)
             if (!decode_modrm(decoder, &modrm)) {
                 return 0;
             }
-            if (modrm.reg3 != 0) {
-                return decoder_fail(decoder, CDISASM_STATUS_INVALID_INSTRUCTION);
-            }
+            /* 0F 1F consumes the addressing bytes but ignores ModRM.reg. */
             decoder->name_id = descriptor->name_id;
             decoder_require_caps(decoder, X86_CAP_P6);
             return add_rm_operand(decoder, &modrm, nop_bits, 1);

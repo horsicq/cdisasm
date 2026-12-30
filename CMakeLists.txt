@@ -1519,6 +1519,27 @@ if(WIN32 AND CDISASM_BUILD_SHARED_LIBS)
         PROPERTIES RUNTIME_OUTPUT_NAME "cdisasm-${PROJECT_VERSION_MAJOR}")
 endif()
 
+# Public API checks also run in source exports without the development test tree.
+if(_cdisasm_is_top_level AND BUILD_TESTING AND USE_ARCH_ARM)
+    enable_testing()
+    add_executable(cdisasm_arm_extended_test regression/arm_extended.c)
+    target_link_libraries(cdisasm_arm_extended_test PRIVATE cdisasm)
+    target_compile_definitions(cdisasm_arm_extended_test PRIVATE EXPECT_EXTRA=$<BOOL:${CDISASM_EFFECTIVE_USE_EXTRA_OPCODES}>)
+    add_test(NAME cdisasm_arm_extended COMMAND cdisasm_arm_extended_test)
+    if(CDISASM_EFFECTIVE_USE_EXTRA_OPCODES AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+        add_executable(cdisasm_arm_simd_test regression/arm_simd.c)
+        target_link_libraries(cdisasm_arm_simd_test PRIVATE cdisasm)
+        add_test(NAME cdisasm_arm_simd COMMAND cdisasm_arm_simd_test)
+    endif()
+endif()
+
+if(_cdisasm_is_top_level AND BUILD_TESTING AND USE_ARCH_X86 AND CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
+    enable_testing()
+    add_executable(cdisasm_x86_nop_test regression/x86_nop.c)
+    target_link_libraries(cdisasm_x86_nop_test PRIVATE cdisasm)
+    add_test(NAME cdisasm_x86_nop COMMAND cdisasm_x86_nop_test)
+endif()
+
 if(BUILD_TESTING AND _cdisasm_has_tests)
     if(CDISASM_VERIFY_GENERATED)
         add_test(

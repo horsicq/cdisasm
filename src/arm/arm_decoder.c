@@ -3,6 +3,7 @@
 #include "arm_decoder.h"
 #include "arm_apple_decoder.h"
 #include "arm_modern_decoder.h"
+#include "arm_vfp_system.h"
 
 #include <stddef.h>
 
@@ -62,6 +63,17 @@ static cdisasm_arm_reg_id a32_vector_reg(unsigned encoded_d, int is_quad)
 {
     return (cdisasm_arm_reg_id)((is_quad ? CDISASM_ARM_REG_Q0 : CDISASM_ARM_REG_D0) + (is_quad ? encoded_d / 2u : encoded_d));
 }
+
+#if USE_EXTRA_OPCODES
+/* Halfwords use Vm[2:0] for Dm and M:Vm[3] for the lane. Words use
+ * all of Vm for Dm and only M for the lane. */
+static void decode_a32_indexed_source(uint32_t word, unsigned shift, unsigned *reg, uint64_t *lane)
+{
+    const unsigned m = (word >> 5) & 1u;
+    *reg = word & (shift == 1u ? 7u : 15u);
+    *lane = shift == 1u ? (m << 1) | ((word >> 3) & 1u) : m;
+}
+#endif
 
 static cdisasm_arm_reg_id a64_vector_reg(unsigned encoded)
 {
@@ -535,8 +547,8 @@ static cdisasm_status decode_a32_vfp_multiple(uint32_t word, cdisasm_arm_instruc
     if (count == 0u || count > 32u) {
         return CDISASM_STATUS_INVALID_INSTRUCTION;
     }
-    /* Vd is D<4:1>:D<0> for D lists, and S<4:1>:S<0> for S lists. */
-    first_reg = double_precision ? ((d_bit << 4) | vd) : ((d_bit << 4) | (vd << 1));
+    /* The first register is D:Vd for double precision and Vd:D for single. */
+    first_reg = double_precision ? ((d_bit << 4) | vd) : ((vd << 1) | d_bit);
     if (first_reg + count > 32u) {
         return CDISASM_STATUS_INVALID_INSTRUCTION;
     }
@@ -703,8 +715,16 @@ static cdisasm_status decode_a32_advsimd_structure(uint32_t word, cdisasm_arm_in
          * structure count; bits 7:4 are the lane/alignment field. */
         element_shift = (op >> 2) & 3u;
         all_lanes = op >= 12u;
-        if ((element_shift == 3u && (!all_lanes || count != 1u)) || count > 4u) {
-            return CDISASM_STATUS_INVALID_INSTRUCTION;
+        if (all_lanes) {
+            /* The all-lanes selector replaces the lane index. Bits 7:6
+             * give the element size, except VLD4.32 aligned to 128 bits. */
+            unsigned align = (word >> 4) & 1u;
+            element_shift = (word >> 6) & 3u;
+            if (element_shift == 3u) {
+                if (count != 4u || !align) return CDISASM_STATUS_INVALID_INSTRUCTION;
+                element_shift = 2u;
+            }
+            if (align && (count == 3u || (count == 1u && !element_shift))) return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
         load_name = (cdisasm_arm_name_id)(CDISASM_ARM_NAME_VLD1 + (count - 1u));
         store_name = (cdisasm_arm_name_id)(CDISASM_ARM_NAME_VST1 + (count - 1u));
@@ -735,17 +755,35 @@ static cdisasm_status decode_a32_advsimd_structure(uint32_t word, cdisasm_arm_in
     vd = ((word >> 12) & 15u) | (((word >> 22) & 1u) << 4);
     element_size = 1u << element_shift;
     rm = word & 15u;
+    unsigned stride = 1u, alignment = 0u;
     if (single_element && !all_lanes) {
-        /* Bits 7:4 encode lane << (size + 1); bit 4 is the
-         * alignment/control bit shared by the structure encodings. */
-        lane = ((word >> 4) & 15u) >> (element_shift + 1u);
-        if (lane >= 8u / element_size) {
-            return CDISASM_STATUS_INVALID_INSTRUCTION;
+        /* Below the lane index, the top control bit selects the spacing
+         * for 16- and 32-bit multi-register lists. */
+        unsigned control = (word >> 4) & 15u;
+        lane = control >> (element_shift + 1u);
+        control &= (element_size << 1) - 1u;
+        if (count > 1u && element_size > 1u) {
+            if (control & element_size) stride = 2u;
+            control &= element_size - 1u;
+        }
+        if (control) {
+            if (count == 1u) {
+                if (element_size == 1u || control != element_size - 1u) return CDISASM_STATUS_INVALID_INSTRUCTION;
+                alignment = element_size * 8u;
+            } else if (count == 3u || (control > 1u && !(control == 2u && count == 4u && element_size == 4u))) {
+                return CDISASM_STATUS_INVALID_INSTRUCTION;
+            } else {
+                alignment = count == 4u && element_size == 4u ? control * 64u : count * element_size * 8u;
+            }
         }
     }
 
-    /* Rn==PC and a wrapped D register list are architecturally reserved. */
-    if (rn == 15u || vd + count > 32u) {
+    /* T doubles the VLD1 list length and selects stride two for VLD2-4. */
+    if (all_lanes && (word & 32u)) {
+        if (count == 1u) count = 2u;
+        else stride = 2u;
+    }
+    if (rn == 15u || vd + (count - 1u) * stride >= 32u) {
         return CDISASM_STATUS_INVALID_INSTRUCTION;
     }
     /* 1111 means no writeback, 1101 means immediate pre-index writeback,
@@ -762,10 +800,18 @@ static cdisasm_status decode_a32_advsimd_structure(uint32_t word, cdisasm_arm_in
         list->size = 8u;
         list->extend_type = (cdisasm_arm_extend_type)element_size;
         list->scale = (uint8_t)(8u / element_size);
-        if (single_element && !all_lanes) {
-            list->flags = CDISASM_ARM_OPERAND_FLAG_HAS_LANE;
+        if (all_lanes) {
+            list->flags = CDISASM_ARM_OPERAND_FLAG_ALL_LANES;
+            if (word & 16u) {
+                unsigned alignment = ((op & 3u) + 1u) * element_size * 8u;
+                if (alignment == 128u && ((word >> 6) & 3u) == 2u) alignment = 64u;
+                list->imm = alignment;
+            }
+        } else if (single_element) {
+            list->flags = (uint8_t)(CDISASM_ARM_OPERAND_FLAG_HAS_LANE | alignment);
             list->imm = lane;
         }
+        if (stride == 2u) list->flags |= CDISASM_ARM_OPERAND_FLAG_LIST_STRIDE_TWO;
         list->access = load ? CDISASM_OPERAND_ACCESS_WRITE : CDISASM_OPERAND_ACCESS_READ;
     }
     memory = append_operand(instruction);
@@ -799,6 +845,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
     const uint32_t scalar_fp_operation = scalar_fp_form & ~UINT32_C(0x00000300);
     const unsigned scalar_fp_precision = (canonical_word >> 8) & 3u;
     const uint32_t size_variable_form = canonical_word & UINT32_C(0xff800f10);
+    const uint32_t fp_vector_form = canonical_word & UINT32_C(0xffa00f10); /* bit 20 selects FP16 */
     const uint32_t fixed_size_form = canonical_word & UINT32_C(0xffb00f10);
     unsigned size_code = (canonical_word >> 20) & 3u;
     unsigned vd = ((canonical_word >> 18) & 16u) | ((canonical_word >> 12) & 15u);
@@ -833,7 +880,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
 
     /* JSCVT overlaps broader scalar VFP classifiers below, so establish its
      * exact owner before those legacy families can reject the encoding. */
-    if ((canonical_word & UINT32_C(0x0fbf0fd0)) == UINT32_C(0x0eb90bc0)) {
+    if ((canonical_word >> 28) != CDISASM_ARM_CONDITION_NV && (canonical_word & UINT32_C(0x0fbf0fd0)) == UINT32_C(0x0eb90bc0)) {
 #if !USE_EXTRA_OPCODES
         return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
 #else
@@ -841,7 +888,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         unsigned rm = ((canonical_word >> 1) & 16u) | (canonical_word & 15u);
 
         instruction->name_id = CDISASM_ARM_NAME_VJCVT;
-        instruction->condition = CDISASM_ARM_CONDITION_AL;
+        apply_condition_group(instruction);
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         append_register(instruction, (cdisasm_arm_reg_id)(CDISASM_ARM_REG_S0 + rd), 4u, CDISASM_OPERAND_ACCESS_WRITE);
         append_register(instruction, (cdisasm_arm_reg_id)(CDISASM_ARM_REG_D0 + rm), 8u, CDISASM_OPERAND_ACCESS_READ);
@@ -867,7 +914,8 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         static const cdisasm_arm_name_id names[4] = {CDISASM_ARM_NAME_VCVTA, CDISASM_ARM_NAME_VCVTN, CDISASM_ARM_NAME_VCVTP, CDISASM_ARM_NAME_VCVTM};
         unsigned operation = (canonical_word >> 8) & 3u;
 
-        if (is_quad && ((vd | vm) & 1u)) {
+        const unsigned precision = (canonical_word >> 18) & 3u;
+        if ((precision != 1u && precision != 2u) || (is_quad && ((vd | vm) & 1u))) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
 #if !USE_EXTRA_OPCODES
@@ -875,19 +923,22 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         (void)operation;
         return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
 #else
+        const uint8_t fp_bytes = precision == 1u ? 2u : 4u;
         instruction->name_id = names[operation];
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), total_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), total_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), total_size, fp_bytes, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), total_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON |
+            (fp_bytes == 2u ? CDISASM_ARM_CAP_FP16 : 0u));
         return CDISASM_STATUS_OK;
 #endif
     }
 
     /* Advanced SIMD vector fixed-point conversion.  This space overlaps the
      * modified-immediate classifier below; imm6 encodes 64-fbits while bits
-     * 24 and 8 select signedness and conversion direction. */
+     * 24 and 8 select signedness and conversion direction. Bit 9 chooses
+     * half or single precision independently of the encoded scale. */
     if ((canonical_word & UINT32_C(0xfea00c90)) == UINT32_C(0xf2a00c10)) {
         unsigned imm6 = (canonical_word >> 16) & 63u;
 
@@ -898,13 +949,15 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         (void)imm6;
         return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
 #else
+        const uint8_t fp_bytes = (canonical_word & UINT32_C(0x200)) == 0u ? 2u : 4u;
         instruction->name_id = CDISASM_ARM_NAME_VCVT;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), total_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), total_size, 4u, CDISASM_OPERAND_ACCESS_READ);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), total_size, fp_bytes, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), total_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
         append_immediate(instruction, 64u - imm6, 1u);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (fp_bytes == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -921,12 +974,14 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
 #if !USE_EXTRA_OPCODES
         return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
 #else
+        const uint8_t fp_bytes = ((canonical_word >> 18) & 3u) == 1u ? 2u : 4u;
         instruction->name_id = CDISASM_ARM_NAME_VCVT;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), total_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), total_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), total_size, fp_bytes, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), total_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (fp_bytes == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -974,7 +1029,9 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
     }
 
     /* VMOVL is the zero-shift canonical owner of the widening-shift space. */
-    if ((canonical_word & UINT32_C(0xfe870fd0)) == UINT32_C(0xf2800a10)) {
+    if ((canonical_word & UINT32_C(0xfebf0fd0)) == UINT32_C(0xf2880a10) ||
+        (canonical_word & UINT32_C(0xfebf0fd0)) == UINT32_C(0xf2900a10) ||
+        (canonical_word & UINT32_C(0xfebf0fd0)) == UINT32_C(0xf2a00a10)) {
         unsigned imm6 = (canonical_word >> 16) & 63u;
         unsigned source_element_size = imm6 == 8u ? 1u : imm6 == 16u ? 2u : imm6 == 32u ? 4u : 0u;
         unsigned destination = ((canonical_word >> 12) & 15u) | ((canonical_word >> 18) & 16u);
@@ -1051,6 +1108,34 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
     /* A32/T32 Advanced SIMD widening integer multiply and saturating
      * doubling multiply-long forms.  The destination is always a Q register
      * while both vector sources are D registers. */
+    /* Match VEXT before the broader multiply-by-scalar masks: the
+       immediate can otherwise be mistaken for an operation selector. */
+    if ((canonical_word & UINT32_C(0xffb00010)) == UINT32_C(0xf2b00000)) {
+#if !USE_EXTRA_OPCODES
+        return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
+#else
+        int is_quad = (canonical_word & UINT32_C(0x40)) != 0;
+        unsigned immediate = (canonical_word >> 8) & 15u;
+        unsigned vd = ((canonical_word >> 12) & 15u) | ((canonical_word >> 18) & 16u);
+        unsigned vn = ((canonical_word >> 16) & 15u) | ((canonical_word >> 3) & 16u);
+        unsigned vm = (canonical_word & 15u) | ((canonical_word >> 1) & 16u);
+        uint8_t vector_size = is_quad ? 16u : 8u;
+
+        if ((!is_quad && immediate >= 8u) || (is_quad && ((vd | vn | vm) & 1u))) {
+            return CDISASM_STATUS_INVALID_INSTRUCTION;
+        }
+        instruction->name_id = CDISASM_ARM_NAME_VEXT;
+        instruction->condition = CDISASM_ARM_CONDITION_AL;
+        instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, 1u, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, 1u, CDISASM_OPERAND_ACCESS_READ);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, 1u, CDISASM_OPERAND_ACCESS_READ);
+        append_immediate(instruction, immediate, 1u);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        return CDISASM_STATUS_OK;
+#endif
+    }
+
     if ((canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800900) || (canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800b00) ||
         (canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800d00) || (canonical_word & UINT32_C(0xfe800d50)) == UINT32_C(0xf2800c00)) {
         int ordinary = (canonical_word & UINT32_C(0xfe800d50)) == UINT32_C(0xf2800c00);
@@ -1095,8 +1180,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
     /* Indexed scalar companions of the widening multiply-long forms. */
     if ((canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800340) || (canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800740) ||
         (canonical_word & UINT32_C(0xff800f50)) == UINT32_C(0xf2800b40) ||
-        ((canonical_word & UINT32_C(0xfe800f50)) == UINT32_C(0xf2800a40) && (canonical_word & UINT32_C(0xffb00050)) != UINT32_C(0xf2b00000) &&
-         (canonical_word & UINT32_C(0xffb00050)) != UINT32_C(0xf2b00040))) {
+        (canonical_word & UINT32_C(0xfe800f50)) == UINT32_C(0xf2800a40)) {
         unsigned element_shift = (canonical_word >> 20) & 3u;
         unsigned destination = ((canonical_word >> 18) & 16u) | ((canonical_word >> 12) & 15u);
 
@@ -1115,13 +1199,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         cdisasm_arm_operand *indexed_operand;
 
         element_size = (uint8_t)(1u << element_shift);
-        if (element_shift == 1u) {
-            indexed_register = (canonical_word >> 1) & 7u;
-            lane = (uint64_t)(((canonical_word >> 5) & 1u) << 1) | (uint64_t)(canonical_word & 1u);
-        } else {
-            indexed_register = canonical_word & 15u;
-            lane = (uint64_t)((canonical_word >> 5) & 1u);
-        }
+        decode_a32_indexed_source(canonical_word, element_shift, &indexed_register, &lane);
         if (ordinary) {
             instruction->name_id = CDISASM_ARM_NAME_VMULL;
             destination_access = CDISASM_OPERAND_ACCESS_WRITE;
@@ -1156,6 +1234,11 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
 #else
         int read_status = (canonical_word & UINT32_C(0x00100000)) != 0;
         unsigned rt = (canonical_word >> 12) & 15u;
+        unsigned sysreg = (canonical_word >> 16) & 15u;
+
+        /* Rt == 15 selects the APSR flags transfer from FPSCR only. */
+        if (!arm_vfp_system_valid(sysreg, read_status) || (rt == 15u && (!read_status || sysreg != 1u)))
+            return CDISASM_STATUS_INVALID_INSTRUCTION;
 
         instruction->name_id = read_status ? CDISASM_ARM_NAME_VMRS : CDISASM_ARM_NAME_VMSR;
         if (instruction->isa_id == CDISASM_ARM_ISA_T32) {
@@ -1164,9 +1247,9 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         if (read_status) {
             append_register(instruction, a32_reg(rt), 4u, CDISASM_OPERAND_ACCESS_WRITE);
-            append_system_operand(instruction, CDISASM_ARM_OPERAND_SYSTEM_REGISTER, 0u, CDISASM_OPERAND_ACCESS_READ);
+            append_system_operand(instruction, CDISASM_ARM_OPERAND_SYSTEM_REGISTER, sysreg, CDISASM_OPERAND_ACCESS_READ);
         } else {
-            append_system_operand(instruction, CDISASM_ARM_OPERAND_SYSTEM_REGISTER, 0u, CDISASM_OPERAND_ACCESS_WRITE);
+            append_system_operand(instruction, CDISASM_ARM_OPERAND_SYSTEM_REGISTER, sysreg, CDISASM_OPERAND_ACCESS_WRITE);
             append_register(instruction, a32_reg(rt), 4u, CDISASM_OPERAND_ACCESS_READ);
         }
         apply_condition_group(instruction);
@@ -1243,7 +1326,8 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         append_register(instruction, (cdisasm_arm_reg_id)(destination_base + destination_index), destination_size, CDISASM_OPERAND_ACCESS_WRITE);
         append_register(instruction, (cdisasm_arm_reg_id)(source_base + source_index), source_size, CDISASM_OPERAND_ACCESS_READ);
         apply_condition_group(instruction);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_VFP | CDISASM_ARM_CAP_FP16);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_VFP | (precision == 1u ? 0u : CDISASM_ARM_CAP_FP16));
+        if (precision == 1u) (void)cdisasm_arm_requirements_add_feature(required_capabilities, CDISASM_ARM_FEATURE_BF16);
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -1476,7 +1560,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
             source->flags = CDISASM_ARM_OPERAND_FLAG_HAS_LANE;
             source->imm = lane;
         }
-        append_immediate(instruction, rotation, 1u);
+        append_immediate(instruction, rotation, 2u);
         cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON);
         (void)cdisasm_arm_requirements_add_feature(required_capabilities, CDISASM_ARM_FEATURE_FCMA);
         return CDISASM_STATUS_OK;
@@ -1491,7 +1575,8 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         unsigned vd = ((canonical_word >> 12) & 15u) | ((canonical_word >> 18) & 16u);
         unsigned vn = ((canonical_word >> 16) & 15u) | ((canonical_word >> 3) & 16u);
         unsigned vm = (canonical_word & 15u) | ((canonical_word >> 1) & 16u);
-        unsigned rotation = (((canonical_word >> 24) & 1u) << 1 | ((canonical_word >> 20) & 1u)) * 90u;
+        unsigned rotation = (((canonical_word >> 24) & 1u) << 1 | ((canonical_word >> 23) & 1u)) * 90u;
+        uint8_t precision = (canonical_word & UINT32_C(0x00100000)) ? 4u : 2u;
         uint8_t size = is_quad ? 16u : 8u;
 
         if (is_quad && ((vd | vn | vm) & 1u) != 0) {
@@ -1500,11 +1585,12 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         instruction->name_id = CDISASM_ARM_NAME_VCMLA;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT | CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), size, 2u, CDISASM_OPERAND_ACCESS_READ_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vn, is_quad), size, 2u, CDISASM_OPERAND_ACCESS_READ);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), size, 2u, CDISASM_OPERAND_ACCESS_READ);
-        append_immediate(instruction, rotation, 1u);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), size, precision, CDISASM_OPERAND_ACCESS_READ_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vn, is_quad), size, precision, CDISASM_OPERAND_ACCESS_READ);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), size, precision, CDISASM_OPERAND_ACCESS_READ);
+        append_immediate(instruction, rotation, 2u);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON |
+            (precision == 2u ? CDISASM_ARM_CAP_FP16 : 0u));
         (void)cdisasm_arm_requirements_add_feature(required_capabilities, CDISASM_ARM_FEATURE_FCMA);
         return CDISASM_STATUS_OK;
 #endif
@@ -1525,7 +1611,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         int mixed = form == UINT32_C(0xfe800d00) || form == UINT32_C(0xfe800d10);
         unsigned vd = ((canonical_word >> 12) & 15u) | ((canonical_word >> 18) & 16u);
         unsigned vn = ((canonical_word >> 16) & 15u) | ((canonical_word >> 3) & 16u);
-        unsigned vm = canonical_word & 7u;
+        unsigned vm = canonical_word & 15u;
         unsigned lane = (canonical_word >> 5) & 1u;
         uint8_t total_size = is_quad ? 16u : 8u;
         uint8_t source_element_size = bf16 ? 2u : 1u;
@@ -1706,24 +1792,29 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         append_vector_register(instruction, a32_vector_reg(vd, is_quad), size, element_size, CDISASM_OPERAND_ACCESS_WRITE);
         append_vector_register(instruction, a32_vector_reg(vn, is_quad), size, element_size, CDISASM_OPERAND_ACCESS_READ);
         append_vector_register(instruction, a32_vector_reg(vm, is_quad), size, element_size, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON);
+        append_immediate(instruction, (canonical_word & UINT32_C(0x01000000)) ? 270u : 90u, 2u);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON |
+            (element_size == 2u ? CDISASM_ARM_CAP_FP16 : 0u));
         (void)cdisasm_arm_requirements_add_feature(required_capabilities, CDISASM_ARM_FEATURE_FCMA);
         return CDISASM_STATUS_OK;
 #endif
     }
 
+    /* VCVT fixed-point forms use bit 7 for the integer width. The
+     * independent precision field selects the floating register view. */
     if ((canonical_word >> 28) != CDISASM_ARM_CONDITION_NV &&
-        ((canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0eba0a40) || (canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0ebe0a40) ||
+        ((canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0eba0940) || (canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0ebe0940) ||
+         (canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0eba0a40) || (canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0ebe0a40) ||
          (canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0eba0b40) || (canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0ebe0b40))) {
         unsigned precision = (canonical_word >> 8) & 3u;
         int is_double = precision == 3u;
         unsigned integer_width = (canonical_word & UINT32_C(0x80)) != 0u ? 32u : 16u;
         unsigned imm5 = ((canonical_word & 15u) << 1) | ((canonical_word >> 5) & 1u);
         unsigned reg = is_double ? (((canonical_word >> 18) & 16u) | ((canonical_word >> 12) & 15u)) : (((canonical_word >> 11) & 30u) | ((canonical_word >> 22) & 1u));
-        cdisasm_arm_reg_id base = is_double ? CDISASM_ARM_REG_D0 : CDISASM_ARM_REG_S0;
-        uint8_t size = is_double ? 8u : 4u;
+        cdisasm_arm_reg_id base = is_double ? CDISASM_ARM_REG_D0 : precision == 1u ? CDISASM_ARM_REG_H0 : CDISASM_ARM_REG_S0;
+        uint8_t size = is_double ? 8u : precision == 1u ? 2u : 4u;
 
-        if (imm5 >= integer_width) {
+        if (imm5 > integer_width) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
 #if !USE_EXTRA_OPCODES
@@ -1740,32 +1831,8 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         append_register(instruction, (cdisasm_arm_reg_id)(base + reg), size, CDISASM_OPERAND_ACCESS_READ);
         append_immediate(instruction, integer_width - imm5, 1u);
         apply_condition_group(instruction);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_VFP);
-        return CDISASM_STATUS_OK;
-#endif
-    }
-
-    if ((canonical_word >> 28) != CDISASM_ARM_CONDITION_NV &&
-        ((canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0eba0940) || (canonical_word & UINT32_C(0x0fbe0f50)) == UINT32_C(0x0ebe0940))) {
-        unsigned hd = ((canonical_word >> 11) & 30u) | ((canonical_word >> 22) & 1u);
-        unsigned imm5 = ((canonical_word & 15u) << 1) | ((canonical_word >> 5) & 1u);
-
-        if (imm5 > 15u) {
-            return CDISASM_STATUS_INVALID_INSTRUCTION;
-        }
-#if !USE_EXTRA_OPCODES
-        (void)instruction;
-        (void)required_capabilities;
-        (void)hd;
-        return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
-#else
-        instruction->name_id = CDISASM_ARM_NAME_VCVT;
-        instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_register(instruction, (cdisasm_arm_reg_id)(CDISASM_ARM_REG_H0 + hd), 2u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_register(instruction, (cdisasm_arm_reg_id)(CDISASM_ARM_REG_H0 + hd), 2u, CDISASM_OPERAND_ACCESS_READ);
-        append_immediate(instruction, 16u - imm5, 1u);
-        apply_condition_group(instruction);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_VFP | CDISASM_ARM_CAP_FP16);
+        cdisasm_arm_requirements_set_legacy(
+            required_capabilities, (precision == 1u ? CDISASM_ARM_CAP_V8 : CDISASM_ARM_CAP_V7) | CDISASM_ARM_CAP_VFP | (precision == 1u ? CDISASM_ARM_CAP_FP16 : 0u));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -2148,7 +2215,7 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
 #else
         uint32_t form = canonical_word & UINT32_C(0x0fbf0fd0);
         unsigned precision = (canonical_word >> 8) & 3u;
-        int is_double = (canonical_word & UINT32_C(0x100)) != 0;
+        int is_double = precision == 3u;
         unsigned fp_vd = is_double ? (((canonical_word >> 18) & 16u) | ((canonical_word >> 12) & 15u)) : (((canonical_word >> 11) & 30u) | ((canonical_word >> 22) & 1u));
         unsigned fp_vm = is_double ? (((canonical_word >> 1) & 16u) | (canonical_word & 15u)) : (((canonical_word & 15u) << 1) | ((canonical_word >> 5) & 1u));
         cdisasm_arm_reg_id base = is_double ? CDISASM_ARM_REG_D0 : precision == 1u ? CDISASM_ARM_REG_H0 : CDISASM_ARM_REG_S0;
@@ -2164,7 +2231,9 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
         append_register(instruction, (cdisasm_arm_reg_id)(base + fp_vd), size, CDISASM_OPERAND_ACCESS_WRITE);
         append_register(instruction, (cdisasm_arm_reg_id)(base + fp_vm), size, CDISASM_OPERAND_ACCESS_READ);
         apply_condition_group(instruction);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_VFP);
+        cdisasm_arm_requirements_set_legacy(
+            required_capabilities, (precision == 1u || ((canonical_word >> 16) & 15u) >= 6u ? CDISASM_ARM_CAP_V8 : CDISASM_ARM_CAP_V7) |
+                                   CDISASM_ARM_CAP_VFP | (precision == 1u ? CDISASM_ARM_CAP_FP16 : 0u));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -2291,10 +2360,14 @@ decode_advsimd_scalar_dup:
         }
         instruction->name_id = CDISASM_ARM_NAME_VCEQ;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
+        const int floating = (canonical_word & UINT32_C(0x400)) != 0u;
+        if (floating && !element_shift) return CDISASM_STATUS_INVALID_INSTRUCTION;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
+        if (floating) instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, (uint8_t)(1u << element_shift), CDISASM_OPERAND_ACCESS_WRITE);
         append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, (uint8_t)(1u << element_shift), CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (floating && element_shift == 1u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -2315,10 +2388,14 @@ decode_advsimd_scalar_dup:
         }
         instruction->name_id = negate ? CDISASM_ARM_NAME_VNEG : CDISASM_ARM_NAME_VABS;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
+        const int floating = (canonical_word & UINT32_C(0x400)) != 0u;
+        if (floating && !element_shift) return CDISASM_STATUS_INVALID_INSTRUCTION;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
+        if (floating) instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, (uint8_t)(1u << element_shift), CDISASM_OPERAND_ACCESS_WRITE);
         append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, (uint8_t)(1u << element_shift), CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (floating && element_shift == 1u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -2337,13 +2414,15 @@ decode_advsimd_scalar_dup:
         if (is_quad && ((vd | vn | vm) & 1u)) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
+        const uint8_t fp_bytes = (canonical_word & UINT32_C(0x00100000)) != 0u ? 2u : 4u;
         instruction->name_id = minimum ? CDISASM_ARM_NAME_VMINNM : CDISASM_ARM_NAME_VMAXNM;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON |
+            (fp_bytes == 2u ? CDISASM_ARM_CAP_FP16 : 0u));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -2363,14 +2442,15 @@ decode_advsimd_scalar_dup:
         if (element_shift == 3u || (is_quad && ((vd | vn | vm) & 1u))) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
-        element_size = (uint8_t)(1u << element_shift);
+        element_size = element_shift == 1u ? 2u : 4u;
         instruction->name_id = CDISASM_ARM_NAME_VCEQ;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
-        instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
+        instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, element_size, CDISASM_OPERAND_ACCESS_WRITE);
         append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, element_size, CDISASM_OPERAND_ACCESS_READ);
         append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, element_size, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (element_size == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -2393,14 +2473,16 @@ decode_advsimd_scalar_dup:
         if (is_quad && ((vd | vn | vm) & 1u)) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
+        const uint8_t fp_bytes = (canonical_word & UINT32_C(0x00100000)) != 0u ? 2u : 4u;
         instruction->name_id =
             minimum_family ? (reciprocal_step ? CDISASM_ARM_NAME_VRSQRTS : CDISASM_ARM_NAME_VMIN) : (reciprocal_step ? CDISASM_ARM_NAME_VRECPS : CDISASM_ARM_NAME_VMAX);
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (fp_bytes == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -2445,6 +2527,11 @@ decode_advsimd_scalar_dup:
              * the bits of imm8 as a mask for whole bytes. */
             immediate = imm8;
             element_size = 1u;
+        } else if (cmode == 15u) {
+            if (bit_clear) return CDISASM_STATUS_INVALID_INSTRUCTION;
+            immediate = vfp_expand_immediate(imm8, 4u);
+            element_size = 4u;
+            instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         } else {
             unsigned bit;
 
@@ -2831,15 +2918,17 @@ decode_advsimd_table_lookup:
         if (is_quad && ((vd | vm) & 1u)) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
+        const uint8_t estimate_size = floating_point && ((canonical_word >> 18) & 3u) == 1u ? 2u : 4u;
         instruction->name_id = reciprocal_sqrt ? CDISASM_ARM_NAME_VRSQRTE : CDISASM_ARM_NAME_VRECPE;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
         if (floating_point) {
             instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         }
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, estimate_size, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, estimate_size, CDISASM_OPERAND_ACCESS_READ);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (estimate_size == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -3075,32 +3164,6 @@ decode_advsimd_table_lookup:
 #endif
     }
 
-    if ((canonical_word & UINT32_C(0xffb00050)) == UINT32_C(0xf2b00000) || (canonical_word & UINT32_C(0xffb00050)) == UINT32_C(0xf2b00040)) {
-#if !USE_EXTRA_OPCODES
-        return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
-#else
-        int is_quad = (canonical_word & UINT32_C(0x40)) != 0;
-        unsigned immediate = (canonical_word >> 8) & 15u;
-        unsigned vd = ((canonical_word >> 12) & 15u) | ((canonical_word >> 18) & 16u);
-        unsigned vn = ((canonical_word >> 16) & 15u) | ((canonical_word >> 3) & 16u);
-        unsigned vm = (canonical_word & 15u) | ((canonical_word >> 1) & 16u);
-        uint8_t vector_size = is_quad ? 16u : 8u;
-
-        if ((!is_quad && immediate >= 8u) || (is_quad && ((vd | vn | vm) & 1u))) {
-            return CDISASM_STATUS_INVALID_INSTRUCTION;
-        }
-        instruction->name_id = CDISASM_ARM_NAME_VEXT;
-        instruction->condition = CDISASM_ARM_CONDITION_AL;
-        instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, 1u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, 1u, CDISASM_OPERAND_ACCESS_READ);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, 1u, CDISASM_OPERAND_ACCESS_READ);
-        append_immediate(instruction, immediate, 1u);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
-        return CDISASM_STATUS_OK;
-#endif
-    }
-
     if ((canonical_word & UINT32_C(0xffb00f50)) == UINT32_C(0xf3100110) || (canonical_word & UINT32_C(0xffb00f50)) == UINT32_C(0xf3100150) ||
         (canonical_word & UINT32_C(0xffb00f50)) == UINT32_C(0xf3200110) || (canonical_word & UINT32_C(0xffb00f50)) == UINT32_C(0xf3200150) ||
         (canonical_word & UINT32_C(0xffb00f50)) == UINT32_C(0xf3300110) || (canonical_word & UINT32_C(0xffb00f50)) == UINT32_C(0xf3300150)) {
@@ -3145,13 +3208,15 @@ decode_advsimd_table_lookup:
         if (is_quad && ((vd | vn | vm) & 1u)) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
+        const uint8_t fp_bytes = (canonical_word & UINT32_C(0x00100000)) != 0u ? 2u : 4u;
         instruction->name_id = greater_than ? CDISASM_ARM_NAME_VACGT : CDISASM_ARM_NAME_VACGE;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (fp_bytes == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -3169,13 +3234,15 @@ decode_advsimd_table_lookup:
         if (is_quad && ((vd | vn | vm) & 1u)) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
+        const uint8_t fp_bytes = (canonical_word & UINT32_C(0x00100000)) != 0u ? 2u : 4u;
         instruction->name_id = CDISASM_ARM_NAME_VABD;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (fp_bytes == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -3312,7 +3379,7 @@ decode_advsimd_table_lookup:
         uint8_t vector_size = is_quad ? 16u : 8u;
         uint8_t element_size;
 
-        if (element_shift == 3u || (is_quad && ((vd | vn | vm) & 1u))) {
+        if ((is_quad && ((vd | vn | vm) & 1u))) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
         element_size = (uint8_t)(1u << element_shift);
@@ -3341,7 +3408,7 @@ decode_advsimd_table_lookup:
         uint8_t vector_size = is_quad ? 16u : 8u;
         uint8_t element_size;
 
-        if (element_shift == 3u || (is_quad && ((vd | vn | vm) & 1u))) {
+        if ((element_shift == 3u && !saturating) || (is_quad && ((vd | vn | vm) & 1u))) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
         element_size = (uint8_t)(1u << element_shift);
@@ -3371,7 +3438,7 @@ decode_advsimd_table_lookup:
         uint8_t vector_size = is_quad ? 16u : 8u;
         uint8_t element_size;
 
-        if (element_shift == 3u || (is_quad && ((vd | vn | vm) & 1u))) {
+        if ((element_shift == 3u && (form & 0x10u) == 0u) || (is_quad && ((vd | vn | vm) & 1u))) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
         element_size = (uint8_t)(1u << element_shift);
@@ -3432,13 +3499,15 @@ decode_advsimd_table_lookup:
         if (is_quad && ((vd | vn | vm) & 1u)) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
+        const uint8_t fp_bytes = (canonical_word & UINT32_C(0x00100000)) != 0u ? 2u : 4u;
         instruction->name_id = greater_than ? CDISASM_ARM_NAME_VCGT : CDISASM_ARM_NAME_VCGE;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD | CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
-        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_WRITE);
-        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, 4u, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        append_vector_register(instruction, a32_vector_reg(vd, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_WRITE);
+        append_vector_register(instruction, a32_vector_reg(vn, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        append_vector_register(instruction, a32_vector_reg(vm, is_quad), vector_size, fp_bytes, CDISASM_OPERAND_ACCESS_READ);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (fp_bytes == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -3451,7 +3520,7 @@ decode_advsimd_table_lookup:
         int floating_pair = (canonical_word & UINT32_C(0x01000500)) == UINT32_C(0x01000500);
         int minimum = floating_pair ? (canonical_word & UINT32_C(0x00200000)) != 0 : (canonical_word & UINT32_C(0x10)) != 0;
         unsigned pair_element_shift = (canonical_word >> 20) & 3u;
-        uint8_t pair_element_size = floating_pair ? 4u : (uint8_t)(1u << pair_element_shift);
+        uint8_t pair_element_size = floating_pair ? ((pair_element_shift & 1u) ? 2u : 4u) : (uint8_t)(1u << pair_element_shift);
 
         if ((!floating_pair && pair_element_shift == 3u) || (vd | vn | vm) >= 32u) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
@@ -3465,7 +3534,8 @@ decode_advsimd_table_lookup:
         append_vector_register(instruction, a32_vector_reg(vd, 0), 8u, pair_element_size, CDISASM_OPERAND_ACCESS_WRITE);
         append_vector_register(instruction, a32_vector_reg(vn, 0), 8u, pair_element_size, CDISASM_OPERAND_ACCESS_READ);
         append_vector_register(instruction, a32_vector_reg(vm, 0), 8u, pair_element_size, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (floating_pair && pair_element_size == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -3476,7 +3546,7 @@ decode_advsimd_table_lookup:
 #else
         int floating_pair_add = (canonical_word & UINT32_C(0x01000600)) == UINT32_C(0x01000400);
         unsigned pair_add_shift = (canonical_word >> 20) & 3u;
-        uint8_t pair_add_element = floating_pair_add ? 4u : (uint8_t)(1u << pair_add_shift);
+        uint8_t pair_add_element = floating_pair_add ? ((pair_add_shift & 1u) ? 2u : 4u) : (uint8_t)(1u << pair_add_shift);
 
         if ((!floating_pair_add && pair_add_shift == 3u) || (canonical_word & UINT32_C(0x40)) != 0u) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
@@ -3490,7 +3560,8 @@ decode_advsimd_table_lookup:
         append_vector_register(instruction, a32_vector_reg(vd, 0), 8u, pair_add_element, CDISASM_OPERAND_ACCESS_WRITE);
         append_vector_register(instruction, a32_vector_reg(vn, 0), 8u, pair_add_element, CDISASM_OPERAND_ACCESS_READ);
         append_vector_register(instruction, a32_vector_reg(vm, 0), 8u, pair_add_element, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (floating_pair_add && pair_add_element == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -3713,10 +3784,14 @@ decode_advsimd_table_lookup:
                                : operation == UINT32_C(0x00000180) ? CDISASM_ARM_NAME_VCLE
                                                                    : CDISASM_ARM_NAME_VCLT;
         instruction->condition = CDISASM_ARM_CONDITION_AL;
+        const int floating = (canonical_word & UINT32_C(0x400)) != 0u;
+        if (floating && !element_shift) return CDISASM_STATUS_INVALID_INSTRUCTION;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
+        if (floating) instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         append_vector_register(instruction, a32_vector_reg(vd, zero_quad), vector_size, element_size, CDISASM_OPERAND_ACCESS_WRITE);
         append_vector_register(instruction, a32_vector_reg(vm, zero_quad), vector_size, element_size, CDISASM_OPERAND_ACCESS_READ);
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (floating && element_shift == 1u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -3871,6 +3946,7 @@ decode_advsimd_table_lookup:
         return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
 #else
         uint32_t form = widening ? widening_form : (canonical_word & UINT32_C(0xff800e50)) & ~UINT32_C(0x01000000);
+        const int fp = !widening && (canonical_word & UINT32_C(0x100)) != 0u;
         unsigned indexed_register;
         uint64_t lane;
         uint8_t vector_size = (widening || is_quad) ? 16u : 8u;
@@ -3878,13 +3954,7 @@ decode_advsimd_table_lookup:
         cdisasm_arm_operand *indexed_operand;
 
         element_size = (uint8_t)(1u << element_shift);
-        if (element_shift == 1u) {
-            indexed_register = (canonical_word >> 1) & 7u;
-            lane = (uint64_t)(((canonical_word >> 5) & 1u) << 1) | (uint64_t)(canonical_word & 1u);
-        } else {
-            indexed_register = canonical_word & 15u;
-            lane = (uint64_t)((canonical_word >> 5) & 1u);
-        }
+        decode_a32_indexed_source(canonical_word, element_shift, &indexed_register, &lane);
         if (form == UINT32_C(0xf2800040)) {
             instruction->name_id = CDISASM_ARM_NAME_VMLA;
             destination_access = CDISASM_OPERAND_ACCESS_READ_WRITE;
@@ -3903,6 +3973,7 @@ decode_advsimd_table_lookup:
         }
         instruction->condition = CDISASM_ARM_CONDITION_AL;
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
+        if (fp) instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT;
         append_vector_register(instruction, a32_vector_reg(destination, widening || is_quad), vector_size, widening ? (uint8_t)(element_size * 2u) : element_size,
                                destination_access);
         append_vector_register(instruction, a32_vector_reg(first_source, is_quad), is_quad ? 16u : 8u, element_size, CDISASM_OPERAND_ACCESS_READ);
@@ -3911,7 +3982,8 @@ decode_advsimd_table_lookup:
             indexed_operand->flags = CDISASM_ARM_OPERAND_FLAG_HAS_LANE;
             indexed_operand->imm = lane;
         }
-        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+        cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+            (fp && element_shift == 1u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
         return CDISASM_STATUS_OK;
 #endif
     }
@@ -3941,13 +4013,7 @@ decode_advsimd_table_lookup:
         cdisasm_arm_operand *indexed_operand;
 
         element_size = (uint8_t)(1u << element_shift);
-        if (element_shift == 1u) {
-            indexed_register = (canonical_word >> 1) & 7u;
-            lane = (uint64_t)(((canonical_word >> 5) & 1u) << 1) | (uint64_t)(canonical_word & 1u);
-        } else {
-            indexed_register = canonical_word & 15u;
-            lane = (uint64_t)((canonical_word >> 5) & 1u);
-        }
+        decode_a32_indexed_source(canonical_word, element_shift, &indexed_register, &lane);
         instruction->name_id = operation == 0u   ? CDISASM_ARM_NAME_VQDMULH
                                : operation == 1u ? CDISASM_ARM_NAME_VQRDMULH
                                : operation == 2u ? CDISASM_ARM_NAME_VQRDMLAH
@@ -3972,13 +4038,13 @@ decode_advsimd_table_lookup:
     } else if (size_variable_form == UINT32_C(0xf3000800)) {
         instruction->name_id = CDISASM_ARM_NAME_VSUB;
         element_size = (uint8_t)(1u << size_code);
-    } else if (fixed_size_form == UINT32_C(0xf2000d00)) {
+    } else if (fp_vector_form == UINT32_C(0xf2000d00)) {
         instruction->name_id = CDISASM_ARM_NAME_VADD;
-        element_size = 4u;
+        element_size = (size_code & 1u) ? 2u : 4u;
         floating_point = 1;
-    } else if (fixed_size_form == UINT32_C(0xf2200d00)) {
+    } else if (fp_vector_form == UINT32_C(0xf2200d00)) {
         instruction->name_id = CDISASM_ARM_NAME_VSUB;
-        element_size = 4u;
+        element_size = (size_code & 1u) ? 2u : 4u;
         floating_point = 1;
     } else if (fixed_size_form == UINT32_C(0xf2000110)) {
         instruction->name_id = CDISASM_ARM_NAME_VAND;
@@ -3999,15 +4065,15 @@ decode_advsimd_table_lookup:
     } else if (fixed_size_form == UINT32_C(0xf3000110)) {
         instruction->name_id = CDISASM_ARM_NAME_VEOR;
         element_size = 1u;
-    } else if (size_variable_form == UINT32_C(0xf2000910)) {
+    } else if (size_variable_form == UINT32_C(0xf2000910) || fixed_size_form == UINT32_C(0xf3000910)) {
         if (size_code == 3u) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
         instruction->name_id = CDISASM_ARM_NAME_VMUL;
         element_size = (uint8_t)(1u << size_code);
-    } else if (fixed_size_form == UINT32_C(0xf3000d10)) {
+    } else if (fp_vector_form == UINT32_C(0xf3000d10)) {
         instruction->name_id = CDISASM_ARM_NAME_VMUL;
-        element_size = 4u;
+        element_size = (size_code & 1u) ? 2u : 4u;
         floating_point = 1;
     } else if (size_variable_form == UINT32_C(0xf2000900) || size_variable_form == UINT32_C(0xf3000900)) {
         if (size_code == 3u) {
@@ -4019,23 +4085,23 @@ decode_advsimd_table_lookup:
         instruction->name_id = size_variable_form == UINT32_C(0xf2000900) ? CDISASM_ARM_NAME_VMLA : CDISASM_ARM_NAME_VMLS;
         element_size = (uint8_t)(1u << size_code);
 #endif
-    } else if (fixed_size_form == UINT32_C(0xf2000d10) || fixed_size_form == UINT32_C(0xf2200d10)) {
+    } else if (fp_vector_form == UINT32_C(0xf2000d10) || fp_vector_form == UINT32_C(0xf2200d10)) {
 #if !USE_EXTRA_OPCODES
         return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
 #else
-        instruction->name_id = fixed_size_form == UINT32_C(0xf2000d10) ? CDISASM_ARM_NAME_VMLA : CDISASM_ARM_NAME_VMLS;
-        element_size = 4u;
+        instruction->name_id = fp_vector_form == UINT32_C(0xf2000d10) ? CDISASM_ARM_NAME_VMLA : CDISASM_ARM_NAME_VMLS;
+        element_size = (size_code & 1u) ? 2u : 4u;
         floating_point = 1;
 #endif
-    } else if (fixed_size_form == UINT32_C(0xf2000c10) || fixed_size_form == UINT32_C(0xf2200c10)) {
+    } else if (fp_vector_form == UINT32_C(0xf2000c10) || fp_vector_form == UINT32_C(0xf2200c10)) {
         if (is_quad && ((vd | vn | vm) & 1u) != 0u) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
 #if !USE_EXTRA_OPCODES
         return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
 #else
-        instruction->name_id = fixed_size_form == UINT32_C(0xf2000c10) ? CDISASM_ARM_NAME_VFMA : CDISASM_ARM_NAME_VFMS;
-        element_size = 4u;
+        instruction->name_id = fp_vector_form == UINT32_C(0xf2000c10) ? CDISASM_ARM_NAME_VFMA : CDISASM_ARM_NAME_VFMS;
+        element_size = (size_code & 1u) ? 2u : 4u;
         floating_point = 1;
         accumulator_destination = 1;
 #endif
@@ -4055,7 +4121,8 @@ decode_advsimd_table_lookup:
                            accumulator_destination ? CDISASM_OPERAND_ACCESS_READ_WRITE : CDISASM_OPERAND_ACCESS_WRITE);
     append_vector_register(instruction, a32_vector_reg(vn, is_quad), total_size, element_size, CDISASM_OPERAND_ACCESS_READ);
     append_vector_register(instruction, a32_vector_reg(vm, is_quad), total_size, element_size, CDISASM_OPERAND_ACCESS_READ);
-    cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V7 | CDISASM_ARM_CAP_NEON);
+    cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_NEON |
+        (floating_point && element_size == 2u ? CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_FP16 : CDISASM_ARM_CAP_V7));
     return CDISASM_STATUS_OK;
 }
 
@@ -6500,7 +6567,7 @@ static a64_scalar_register_form classify_a64_scalar_register(uint32_t word)
 static int a64_scalar_register_encoding_is_valid(a64_scalar_register_form form, uint32_t word)
 {
     if (form == A64_SCALAR_REGISTER_ADD_SUB_EXTENDED) {
-        return ((word >> 10) & 7u) <= 4u;
+        return !(word & UINT32_C(0x00c00000)) && ((word >> 10) & 7u) <= 4u;
     }
     if (form == A64_SCALAR_REGISTER_ADD_SUB_SHIFTED) {
         unsigned shift = (word >> 22) & 3u;
@@ -8492,24 +8559,21 @@ static cdisasm_status decode_a64_neon(uint32_t word, cdisasm_arm_instruction *in
     return CDISASM_STATUS_OK;
 }
 
-/* A64 Advanced SIMD replicated loads.  The generated catalogue carries the
- * LD1R/LD2R/LD3R/LD4R base-register leaves, but their aggregate V-register
- * operand is not lowered by the generic operand recipes.  Keep the exact
- * numeric list and arrangement in the fixed ABI.  The post-index siblings
- * use different addressing fields and are intentionally handled separately
- * when their immediate/register semantics are available. */
+/* Replicated loads have separate base, register post-index and immediate
+ * post-index leaves. Rm == 31 selects the implicit transfer size. */
 static cdisasm_status decode_a64_advsimd_replicate_load(uint32_t word, cdisasm_arm_instruction *instruction, cdisasm_arm_requirements *required_capabilities)
 {
     static const struct {
         uint32_t value;
         uint8_t count;
         cdisasm_arm_name_id name;
-        cdisasm_arm_form_id form;
-    } forms[] = {{UINT32_C(0x0d40c000), 1u, CDISASM_ARM_NAME_LD1R, UINT16_C(4639)},
-                 {UINT32_C(0x0d60c000), 2u, CDISASM_ARM_NAME_LD2R, UINT16_C(4650)},
-                 {UINT32_C(0x0d40e000), 3u, CDISASM_ARM_NAME_LD3R, UINT16_C(4640)},
-                 {UINT32_C(0x0d60e000), 4u, CDISASM_ARM_NAME_LD4R, UINT16_C(4651)}};
-    const uint32_t masked = word & UINT32_C(0xbffff000);
+        cdisasm_arm_form_id base, reg_post, imm_post;
+    } forms[] = {{UINT32_C(0x0d40c000), 1u, CDISASM_ARM_NAME_LD1R, 4639u, 4692u, 4702u},
+                 {UINT32_C(0x0d60c000), 2u, CDISASM_ARM_NAME_LD2R, 4650u, 4712u, 4722u},
+                 {UINT32_C(0x0d40e000), 3u, CDISASM_ARM_NAME_LD3R, 4640u, 4693u, 4703u},
+                 {UINT32_C(0x0d60e000), 4u, CDISASM_ARM_NAME_LD4R, 4651u, 4713u, 4723u}};
+    const int post = (word & UINT32_C(0x00800000)) != 0u;
+    const uint32_t masked = word & (post ? UINT32_C(0xbf60f000) : UINT32_C(0xbffff000));
     const uint8_t q = (uint8_t)((word >> 30) & 1u);
     const unsigned element_code = (word >> 10) & 3u;
     const uint8_t element_size = (uint8_t)(1u << element_code);
@@ -8531,16 +8595,15 @@ static cdisasm_status decode_a64_advsimd_replicate_load(uint32_t word, cdisasm_a
 
     vd = word & 31u;
     rn = (word >> 5) & 31u;
-    if (vd + forms[index].count > 32u) {
-        return CDISASM_STATUS_INVALID_INSTRUCTION;
-    }
 #if !USE_EXTRA_OPCODES
     (void)instruction;
     (void)required_capabilities;
     return CDISASM_STATUS_UNSUPPORTED_INSTRUCTION;
 #else
     instruction->name_id = forms[index].name;
-    instruction->form_id = forms[index].form;
+    const unsigned rm = (word >> 16) & 31u;
+    instruction->form_id = !post ? forms[index].base : rm == 31u ? forms[index].imm_post : forms[index].reg_post;
+    if (post) instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_POST_INDEX | CDISASM_ARM_INSTRUCTION_FLAG_WRITEBACK;
     instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_SIMD;
 
     list = append_operand(instruction);
@@ -8559,6 +8622,12 @@ static cdisasm_status decode_a64_advsimd_replicate_load(uint32_t word, cdisasm_a
         memory->base_reg = a64_reg(rn, 1, 1);
         memory->size = element_size;
         memory->access = CDISASM_OPERAND_ACCESS_READ;
+        if (post && rm == 31u) {
+            memory->flags |= CDISASM_OPERAND_FLAG_HAS_DISPLACEMENT;
+            memory->imm = (uint64_t)forms[index].count * element_size;
+        } else if (post) {
+            memory->index_reg = a64_reg(rm, 1, 0);
+        }
     }
     cdisasm_arm_requirements_set_legacy(required_capabilities, CDISASM_ARM_CAP_V8 | CDISASM_ARM_CAP_NEON);
     return CDISASM_STATUS_OK;

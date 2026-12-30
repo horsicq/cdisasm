@@ -2684,8 +2684,8 @@ static const arm_modern_pattern arm_modern_patterns[] = {{UINT32_C(0xffffffff), 
                                                          {UINT32_C(0xbf00f400), UINT32_C(0x0f008000), ARM_MODERN_ADVSIMD_MULTIPLY_ELEMENT},
                                                          {UINT32_C(0xbf00f400), UINT32_C(0x0f00c000), ARM_MODERN_ADVSIMD_MULTIPLY_ELEMENT},
                                                          {UINT32_C(0xbf00f400), UINT32_C(0x0f00d000), ARM_MODERN_ADVSIMD_MULTIPLY_ELEMENT},
-                                                         {UINT32_C(0xbf00f400), UINT32_C(0x0f00e000), ARM_MODERN_ADVSIMD_DOT_ELEMENT},
-                                                         {UINT32_C(0xbf00f400), UINT32_C(0x2f00e000), ARM_MODERN_ADVSIMD_DOT_ELEMENT},
+                                                         {UINT32_C(0xbfc0f400), UINT32_C(0x0f80e000), ARM_MODERN_ADVSIMD_DOT_ELEMENT},
+                                                         {UINT32_C(0xbfc0f400), UINT32_C(0x2f80e000), ARM_MODERN_ADVSIMD_DOT_ELEMENT},
                                                          {UINT32_C(0xbfc0f400), UINT32_C(0x0f00f000), ARM_MODERN_ADVSIMD_DOT_ELEMENT},
                                                          {UINT32_C(0xbfc0f400), UINT32_C(0x0f80f000), ARM_MODERN_ADVSIMD_DOT_ELEMENT},
                                                          {UINT32_C(0xbfc0f400), UINT32_C(0x0f000000), ARM_MODERN_ADVSIMD_FP_DOT_ELEMENT},
@@ -3150,12 +3150,12 @@ static const arm_modern_pattern arm_modern_patterns[] = {{UINT32_C(0xffffffff), 
                                                          {UINT32_C(0xfffffc00), UINT32_C(0xd9a00000), ARM_MODERN_STGM},
                                                          {UINT32_C(0xfffffc00), UINT32_C(0xd9200000), ARM_MODERN_STZGM},
                                                          {UINT32_C(0xffe00c00), UINT32_C(0xd9600000), ARM_MODERN_LDG},
-                                                         {UINT32_C(0xffe0fc00), UINT32_C(0x19000400), ARM_MODERN_CPYFP},
-                                                         {UINT32_C(0xffe0fc00), UINT32_C(0x19400400), ARM_MODERN_CPYFM},
-                                                         {UINT32_C(0xffe0fc00), UINT32_C(0x19800400), ARM_MODERN_CPYFE},
-                                                         {UINT32_C(0xffe0fc00), UINT32_C(0x19c00400), ARM_MODERN_SETP},
-                                                         {UINT32_C(0xffe0fc00), UINT32_C(0x19c04400), ARM_MODERN_SETM},
-                                                         {UINT32_C(0xffe0fc00), UINT32_C(0x19c08400), ARM_MODERN_SETE},
+                                                         {UINT32_C(0xfbe00c00), UINT32_C(0x19000400), ARM_MODERN_CPYFP},
+                                                         {UINT32_C(0xfbe00c00), UINT32_C(0x19400400), ARM_MODERN_CPYFM},
+                                                         {UINT32_C(0xfbe00c00), UINT32_C(0x19800400), ARM_MODERN_CPYFE},
+                                                         {UINT32_C(0xfbe0cc00), UINT32_C(0x19c00400), ARM_MODERN_SETP},
+                                                         {UINT32_C(0xfbe0cc00), UINT32_C(0x19c04400), ARM_MODERN_SETM},
+                                                         {UINT32_C(0xfbe0cc00), UINT32_C(0x19c08400), ARM_MODERN_SETE},
                                                          {UINT32_C(0xfffffc00), UINT32_C(0xf83fd000), ARM_MODERN_LD64B},
                                                          {UINT32_C(0xfffffc00), UINT32_C(0xf83f9000), ARM_MODERN_ST64B},
                                                          {UINT32_C(0xffe0fc00), UINT32_C(0xf820b000), ARM_MODERN_ST64BV},
@@ -3442,6 +3442,12 @@ static int arm_modern_decode_sve_logical_immediate(uint32_t word, uint64_t *imme
 
 static int arm_modern_encoding_is_valid(arm_modern_form form, uint32_t word)
 {
+    if (form >= ARM_MODERN_CPYFP && form <= ARM_MODERN_SETE) {
+        unsigned rd = word & 31u, rn = (word >> 5) & 31u, rm = (word >> 16) & 31u;
+
+        /* Writeback registers cannot overlap. Neither address may be XZR. */
+        return rd != 31u && (form >= ARM_MODERN_SETP || rm != 31u) && rd != rn && rd != rm && rn != rm;
+    }
     if (form == ARM_MODERN_LSFE) {
         unsigned operation = (word >> 12) & 7u;
         int store = (word & UINT32_C(0x0000001f)) == UINT32_C(0x1f);
@@ -3996,8 +4002,10 @@ static int arm_modern_encoding_is_valid(arm_modern_form form, uint32_t word)
         unsigned size = (word >> 22) & 3u;
         unsigned q = (word >> 30) & 1u;
 
-        return (word & UINT32_C(0x00100000)) == 0u &&
-               ((size == 1u && (q != 0u || (word & UINT32_C(0x00000800)) == 0u)) || (size == 2u && q != 0u && (word & UINT32_C(0x00200000)) == 0u));
+        /* M is Rm[4] for both half and single precision. H:L encode
+         * a complex lane for half precision, H alone for single. */
+        return (size == 1u && (q != 0u || (word & UINT32_C(0x00000800)) == 0u)) ||
+               (size == 2u && q != 0u && (word & UINT32_C(0x00200000)) == 0u);
     }
     if (form == ARM_MODERN_ADVSIMD_EXT) {
         unsigned q = (word >> 30) & 1u;
@@ -5043,7 +5051,7 @@ static void arm_modern_decode_sve(arm_modern_form form, uint32_t word, cdisasm_a
                 arm_modern_append_zlist(instruction, zn, UINT8_C(1), 2u, CDISASM_OPERAND_ACCESS_READ);
             } else {
                 arm_modern_append_zreg(instruction, zd, UINT8_C(1), CDISASM_OPERAND_ACCESS_READ);
-                arm_modern_append_zreg(instruction, zm, UINT8_C(1), CDISASM_OPERAND_ACCESS_READ);
+                arm_modern_append_zreg(instruction, zn, UINT8_C(1), CDISASM_OPERAND_ACCESS_READ);
             }
             arm_modern_append_immediate(instruction, (uint64_t)immediate, 1u);
             return;
@@ -8358,7 +8366,7 @@ static void arm_modern_decode_sve(arm_modern_form form, uint32_t word, cdisasm_a
             arm_modern_append_register(instruction, destination, is_64 ? 8u : 4u, CDISASM_OPERAND_ACCESS_WRITE);
             arm_modern_append_predicate(instruction, pg, element_size, 0u, CDISASM_OPERAND_ACCESS_READ);
             arm_modern_append_register(instruction, destination, is_64 ? 8u : 4u, CDISASM_OPERAND_ACCESS_READ);
-            arm_modern_append_zreg(instruction, zm, element_size, CDISASM_OPERAND_ACCESS_READ);
+            arm_modern_append_zreg(instruction, zn, element_size, CDISASM_OPERAND_ACCESS_READ);
             return;
         }
         case ARM_MODERN_SVE_CPY_SCALAR:
@@ -11718,8 +11726,8 @@ static void arm_modern_decode_misc(arm_modern_form form, uint32_t word, cdisasm_
             cdisasm_arm_name_id name;
             cdisasm_arm_form_id form;
             uint16_t feature;
-        } operations[] = {{UINT32_C(0xbf00f400), UINT32_C(0x0f00e000), CDISASM_ARM_NAME_SDOT, UINT16_C(6252), ARM_MODERN_FEATURE_DOTPROD},
-                          {UINT32_C(0xbf00f400), UINT32_C(0x2f00e000), CDISASM_ARM_NAME_UDOT, UINT16_C(6274), ARM_MODERN_FEATURE_DOTPROD},
+        } operations[] = {{UINT32_C(0xbfc0f400), UINT32_C(0x0f80e000), CDISASM_ARM_NAME_SDOT, UINT16_C(6252), ARM_MODERN_FEATURE_DOTPROD},
+                          {UINT32_C(0xbfc0f400), UINT32_C(0x2f80e000), CDISASM_ARM_NAME_UDOT, UINT16_C(6274), ARM_MODERN_FEATURE_DOTPROD},
                           {UINT32_C(0xbfc0f400), UINT32_C(0x0f00f000), CDISASM_ARM_NAME_SUDOT, UINT16_C(6257), ARM_MODERN_FEATURE_I8MM},
                           {UINT32_C(0xbfc0f400), UINT32_C(0x0f80f000), CDISASM_ARM_NAME_USDOT, UINT16_C(6266), ARM_MODERN_FEATURE_I8MM}};
         unsigned index, indexed_register = (((word >> 20) & 1u) << 4) | ((word >> 16) & 15u);
@@ -12429,7 +12437,7 @@ static void arm_modern_decode_misc(arm_modern_form form, uint32_t word, cdisasm_
         if (form == ARM_MODERN_ADVSIMD_FCMLA_INDEXED) {
             uint64_t lane = size_code == 1u ? (uint64_t)((((word >> 11) & 1u) << 1) | ((word >> 21) & 1u)) : (uint64_t)((word >> 11) & 1u);
 
-            indexed_operand = arm_modern_append_vector_register(instruction, (word >> 16) & 15u, 16u, element_size, CDISASM_OPERAND_ACCESS_READ);
+            indexed_operand = arm_modern_append_vector_register(instruction, rm, 16u, element_size, CDISASM_OPERAND_ACCESS_READ);
             if (indexed_operand != NULL) {
                 indexed_operand->flags = CDISASM_ARM_OPERAND_FLAG_HAS_LANE;
                 indexed_operand->imm = lane;
@@ -13644,12 +13652,31 @@ static void arm_modern_decode_misc(arm_modern_form form, uint32_t word, cdisasm_
         int copy = form <= ARM_MODERN_CPYFE;
         cdisasm_arm_operand *operand;
 
-        instruction->name_id = form == ARM_MODERN_CPYFP   ? CDISASM_ARM_NAME_CPYFP
-                               : form == ARM_MODERN_CPYFM ? CDISASM_ARM_NAME_CPYFM
-                               : form == ARM_MODERN_CPYFE ? CDISASM_ARM_NAME_CPYFE
-                               : form == ARM_MODERN_SETP  ? CDISASM_ARM_NAME_SETP
-                               : form == ARM_MODERN_SETM  ? CDISASM_ARM_NAME_SETM
-                                                          : CDISASM_ARM_NAME_SETE;
+        unsigned variant = (word >> 26) & 1u;
+        /* For copies bits 13:12 select unprivileged accesses and bits 15:14
+           select non-temporal ones, with a separate bit for each address.
+           SET uses 15:14 for the stage and only has one destination. */
+#define MOPS_COPY(base) {CDISASM_ARM_NAME_##base, CDISASM_ARM_NAME_##base##WT, CDISASM_ARM_NAME_##base##RT, CDISASM_ARM_NAME_##base##T, \
+                         CDISASM_ARM_NAME_##base##WN, CDISASM_ARM_NAME_##base##WTWN, CDISASM_ARM_NAME_##base##RTWN, CDISASM_ARM_NAME_##base##TWN, \
+                         CDISASM_ARM_NAME_##base##RN, CDISASM_ARM_NAME_##base##WTRN, CDISASM_ARM_NAME_##base##RTRN, CDISASM_ARM_NAME_##base##TRN, \
+                         CDISASM_ARM_NAME_##base##N, CDISASM_ARM_NAME_##base##WTN, CDISASM_ARM_NAME_##base##RTN, CDISASM_ARM_NAME_##base##TN}
+#define MOPS_SET(base) {CDISASM_ARM_NAME_##base, CDISASM_ARM_NAME_##base##T, CDISASM_ARM_NAME_##base##N, CDISASM_ARM_NAME_##base##TN}
+        static const cdisasm_arm_name_id copy_names[2][3][16] = {
+            {MOPS_COPY(CPYFP), MOPS_COPY(CPYFM), MOPS_COPY(CPYFE)},
+            {MOPS_COPY(CPYP), MOPS_COPY(CPYM), MOPS_COPY(CPYE)}
+        };
+        static const cdisasm_arm_name_id set_names[2][3][4] = {
+            {MOPS_SET(SETP), MOPS_SET(SETM), MOPS_SET(SETE)},
+            {MOPS_SET(SETGP), MOPS_SET(SETGM), MOPS_SET(SETGE)}
+        };
+#undef MOPS_SET
+#undef MOPS_COPY
+
+        instruction->name_id = copy ? copy_names[variant][form - ARM_MODERN_CPYFP][(word >> 12) & 15u]
+                                    : set_names[variant][form - ARM_MODERN_SETP][(word >> 12) & 3u];
+        if (!copy && variant) {
+            cdisasm_arm_requirements_add_legacy(required_capabilities, CDISASM_ARM_CAP_MTE);
+        }
         instruction->instruction_flags |= CDISASM_ARM_INSTRUCTION_FLAG_WRITEBACK;
         cdisasm_arm_requirements_add_legacy(required_capabilities, CDISASM_ARM_CAP_MOPS);
         operand = arm_modern_append_memory(instruction, rd, 1u, 0, CDISASM_OPERAND_ACCESS_WRITE);

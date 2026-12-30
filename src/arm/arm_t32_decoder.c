@@ -2165,14 +2165,12 @@ t32_after_shifted_logical:
         return CDISASM_STATUS_OK;
 #endif
     }
-    if (((first & UINT16_C(0xfbf0)) == UINT16_C(0xf240) || (first & UINT16_C(0xfbf0)) == UINT16_C(0xf2c0))) {
+    if (((first & UINT16_C(0xfbf0)) == UINT16_C(0xf240) || (first & UINT16_C(0xfbf0)) == UINT16_C(0xf2c0)) &&
+        (second & UINT16_C(0x8000)) == 0u) {
         unsigned rd;
         uint16_t immediate;
 
         *recognized = 1;
-        if ((second & UINT16_C(0x8000)) != 0u) {
-            return CDISASM_STATUS_INVALID_INSTRUCTION;
-        }
         rd = (second >> 8) & 15u;
         if (rd == 13u || rd == 15u) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
@@ -3088,6 +3086,10 @@ t32_after_shifted_logical:
         uint64_t base = (address + UINT64_C(4)) & ~UINT64_C(3);
 
         *recognized = 1;
+        /* BLX switches to A32. Its low encoding bit is reserved, not part of the offset. */
+        if ((second & 1u) != 0u) {
+            return CDISASM_STATUS_INVALID_INSTRUCTION;
+        }
 #if !USE_EXTRA_OPCODES
         (void)base;
         (void)displacement;
