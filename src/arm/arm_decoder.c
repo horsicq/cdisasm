@@ -2440,6 +2440,11 @@ decode_advsimd_scalar_dup:
             shift = (cmode & 1u) != 0u ? 16u : 8u;
             immediate = ((uint64_t)imm8 << shift) | ((UINT64_C(1) << shift) - 1u);
             element_size = 4u;
+        } else if (cmode == 14u && !bit_clear) {
+            /* VMOV.I8 repeats imm8 in every byte. Only VMOV.I64 uses
+             * the bits of imm8 as a mask for whole bytes. */
+            immediate = imm8;
+            element_size = 1u;
         } else {
             unsigned bit;
 

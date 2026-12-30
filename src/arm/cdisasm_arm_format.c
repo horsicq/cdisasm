@@ -980,8 +980,8 @@ static int arm_valid_register_operand(const cdisasm_arm_instruction *instruction
 
     if (!is_advsimd_element_lane && is_simd && (instruction->isa_id == CDISASM_ARM_ISA_A32 || instruction->isa_id == CDISASM_ARM_ISA_T32) &&
         instruction->name_id == CDISASM_ARM_NAME_VMOV &&
-        (instruction->form_id == UINT16_C(535) || instruction->form_id == UINT16_C(536) || instruction->form_id == UINT16_C(1519) ||
-         instruction->form_id == UINT16_C(1520)) &&
+        (instruction->form_id == UINT16_C(535) || instruction->form_id == UINT16_C(536) || instruction->form_id == UINT16_C(1520) ||
+         instruction->form_id == UINT16_C(1521)) &&
         (operand == &instruction->operand[0] || operand == &instruction->operand[1]) && operand->flags == CDISASM_ARM_OPERAND_FLAG_HAS_LANE) {
         is_advsimd_element_lane = 1;
     }
@@ -1072,8 +1072,8 @@ static int arm_valid_register_operand(const cdisasm_arm_instruction *instruction
                    operand->extend_type == CDISASM_ARM_EXTEND_NONE && operand->scale == 0u && operand->access == CDISASM_OPERAND_ACCESS_READ;
         }
         if ((instruction->isa_id == CDISASM_ARM_ISA_A32 || instruction->isa_id == CDISASM_ARM_ISA_T32) && instruction->name_id == CDISASM_ARM_NAME_VMOV &&
-            (instruction->form_id == UINT16_C(535) || instruction->form_id == UINT16_C(536) || instruction->form_id == UINT16_C(1519) ||
-             instruction->form_id == UINT16_C(1520)) &&
+            (instruction->form_id == UINT16_C(535) || instruction->form_id == UINT16_C(536) || instruction->form_id == UINT16_C(1520) ||
+             instruction->form_id == UINT16_C(1521)) &&
             operand->reg >= CDISASM_ARM_REG_R0 && operand->reg <= CDISASM_ARM_REG_LR) {
             return cdisasm_arm_generated_form_matches(instruction) && operand->shift_type == CDISASM_ARM_SHIFT_NONE && operand->size == 4u &&
                    operand->extend_type == CDISASM_ARM_EXTEND_NONE && operand->scale == 0u &&
@@ -13864,6 +13864,52 @@ static int arm_a32_scalar_fp_name_has_datatype(cdisasm_arm_name_id name_id)
            name_id == CDISASM_ARM_NAME_VMLA || name_id == CDISASM_ARM_NAME_VMLS;
 }
 
+/* Typed A32/T32 forms. T32 raw instructions keep the fetched low
+ * halfword first, and the NEON U bit occupies bit 28 instead of 24. */
+static void arm_a32_extra_datatype(arm_text_writer *writer, const cdisasm_arm_instruction *instruction, int uppercase)
+{
+    const cdisasm_arm_operand *op = instruction->operand;
+    const int thumb = instruction->isa_id == CDISASM_ARM_ISA_T32;
+    const uint32_t raw = instruction->raw_instruction;
+    const uint32_t word = thumb ? (raw << 16) | (raw >> 16) : raw;
+    const int simd = (instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_SIMD) != 0u;
+    const int fp = (instruction->instruction_flags & CDISASM_ARM_INSTRUCTION_FLAG_FLOATING_POINT) != 0u;
+    const cdisasm_arm_name_id name = instruction->name_id;
+    const int u = (word >> (thumb ? 28u : 24u)) & 1u;
+    uint8_t bytes = simd ? CDISASM_ARM_VECTOR_ELEMENT_SIZE(op) : op[0].size;
+    char type = fp ? 'f' : 'i';
+
+    if (instruction->operand_count < 2u || (!simd && !fp)) return;
+    if (name == CDISASM_ARM_NAME_VCVT || name == CDISASM_ARM_NAME_VCVTR) {
+        const unsigned operation = (word >> 16) & 15u;
+        if (simd || instruction->operand_count != 2u || (operation != 7u && operation != 8u && operation != 12u && operation != 13u)) return;
+        arm_writer_putc(writer, '.');
+        arm_writer_putc_mnemonic(writer, operation < 12u ? 'f' : operation == 13u ? 's' : 'u', uppercase);
+        arm_writer_decimal(writer, op[0].size * 8u);
+        arm_writer_putc(writer, '.');
+        arm_writer_putc_mnemonic(writer, operation != 8u ? 'f' : (word & 128u) ? 's' : 'u', uppercase);
+        arm_writer_decimal(writer, op[1].size * 8u);
+        return;
+    }
+    if (name == CDISASM_ARM_NAME_VMOV && simd && ((op[0].flags | op[1].flags) & CDISASM_ARM_OPERAND_FLAG_HAS_LANE)) {
+        const int to_core = (op[1].flags & CDISASM_ARM_OPERAND_FLAG_HAS_LANE) != 0u;
+        bytes = CDISASM_ARM_VECTOR_ELEMENT_SIZE(&op[to_core]);
+        type = to_core && bytes < 4u ? ((word >> 23) & 1u ? 'u' : 's') : 0;
+    } else if (simd && (name == CDISASM_ARM_NAME_VPMIN || name == CDISASM_ARM_NAME_VPMAX ||
+                        name == CDISASM_ARM_NAME_VMIN || name == CDISASM_ARM_NAME_VMAX)) {
+        if (!fp) type = u ? 'u' : 's';
+    } else if (simd && (name == CDISASM_ARM_NAME_VCEQ ||
+                        (op[1].type == CDISASM_OPERAND_IMMEDIATE && (name == CDISASM_ARM_NAME_VMOV ||
+                         name == CDISASM_ARM_NAME_VMVN || name == CDISASM_ARM_NAME_VBIC || name == CDISASM_ARM_NAME_VORR)))) {
+        /* Integer or floating element size from the decoder. */
+    } else if (simd || (name != CDISASM_ARM_NAME_VCMP && name != CDISASM_ARM_NAME_VCMPE &&
+                        name != CDISASM_ARM_NAME_VABS && name != CDISASM_ARM_NAME_VNEG && name != CDISASM_ARM_NAME_VSQRT)) return;
+    if (!bytes) return;
+    arm_writer_putc(writer, '.');
+    if (type) arm_writer_putc_mnemonic(writer, type, uppercase);
+    arm_writer_decimal(writer, bytes * 8u);
+}
+
 static char arm_vector_element_letter(uint8_t element_size)
 {
     switch (element_size) {
@@ -14082,6 +14128,7 @@ static void arm_format_mnemonic(arm_text_writer *writer, const cdisasm_arm_instr
         }
         arm_writer_puts_mnemonic(writer, arm_condition_names[instruction->condition], uppercase);
     }
+    if (instruction->isa_id != CDISASM_ARM_ISA_A64) arm_a32_extra_datatype(writer, instruction, uppercase);
     if (arm_is_fp16_scalar_memory(instruction)) {
         /* A32/T32 FP16 transfers name the architectural S register and
          * put the half precision on the mnemonic, despite the ABI's H
@@ -15411,7 +15458,14 @@ size_t CDISASM_CALL cdisasm_arm_format(const cdisasm_arm_instruction *instructio
             continue;
         }
 #endif
-        arm_format_operand(&writer, instruction, &instruction->operand[index], index);
+        if (instruction->name_id == CDISASM_ARM_NAME_VMRS && !index && instruction->operand[0].reg == CDISASM_ARM_REG_PC)
+            arm_writer_puts(&writer, "apsr_nzcv");
+        else if ((instruction->name_id == CDISASM_ARM_NAME_VCMP || instruction->name_id == CDISASM_ARM_NAME_VCMPE) &&
+                 instruction->operand[index].type == CDISASM_OPERAND_IMMEDIATE && !instruction->operand[index].imm)
+            arm_writer_puts(&writer, "#0");
+        else arm_format_operand(&writer, instruction, &instruction->operand[index], index);
+        if (instruction->name_id == CDISASM_ARM_NAME_VCEQ && index == 1u && display_operand_count == 2u)
+            arm_writer_puts(&writer, ", #0");
 #if USE_EXTRA_OPCODES
         if (index == 3u && instruction->form_id == UINT16_C(2920) && instruction->name_id == CDISASM_ARM_NAME_FCMLA) {
             arm_writer_puts(&writer, ", #");
