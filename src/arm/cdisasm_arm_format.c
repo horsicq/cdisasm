@@ -896,6 +896,16 @@ static int arm_valid_vector_layout(const cdisasm_arm_instruction *instruction, c
         return cdisasm_arm_generated_form_matches(instruction) && operand->size == 4u && element_size == 2u && element_count == 2u;
     }
 
+    /* VMULL.P64 widens two 64-bit inputs to one 128-bit element. */
+    if (instruction->name_id == CDISASM_ARM_NAME_VMULL && element_size == 16u) {
+        const uint32_t raw = instruction->raw_instruction;
+        const int thumb = instruction->isa_id == CDISASM_ARM_ISA_T32;
+        const uint32_t word = thumb ? (raw << 16) | (raw >> 16) : raw;
+        return (thumb || instruction->isa_id == CDISASM_ARM_ISA_A32) &&
+               (word & UINT32_C(0xffb00f50)) == (thumb ? UINT32_C(0xefa00e00) : UINT32_C(0xf2a00e00)) &&
+               operand == &instruction->operand[0] && operand->reg >= CDISASM_ARM_REG_Q0 && operand->reg <= CDISASM_ARM_REG_Q15 &&
+               operand->size == 16u && element_count == 1u;
+    }
     if (!arm_is_vector_register(operand->reg) ||
         (element_size != 1u && element_size != 2u && element_size != 4u && element_size != 8u &&
          !(element_size == 16u &&
@@ -13993,6 +14003,12 @@ static void arm_a32_extra_datatype(arm_text_writer *writer, const cdisasm_arm_in
 
     if (count < 2u) return;
     switch (name) {
+        case CDISASM_ARM_NAME_AESE:
+        case CDISASM_ARM_NAME_AESD:
+        case CDISASM_ARM_NAME_AESMC:
+        case CDISASM_ARM_NAME_AESIMC:
+            type = 0;
+            break;
         case CDISASM_ARM_NAME_VCVT:
         case CDISASM_ARM_NAME_VCVTA:
         case CDISASM_ARM_NAME_VCVTN:

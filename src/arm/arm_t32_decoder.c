@@ -628,7 +628,10 @@ static cdisasm_status t32_decode_16_extra(uint16_t halfword, cdisasm_arm_instruc
         unsigned first_condition = (halfword >> 4) & 15u;
 
         *recognized = 1;
-        if (first_condition >= CDISASM_ARM_CONDITION_AL) {
+        /* AL permits only Then slots, so the mask has just its stop bit. */
+        unsigned mask = halfword & 15u;
+        if (first_condition > CDISASM_ARM_CONDITION_AL ||
+            (first_condition == CDISASM_ARM_CONDITION_AL && (mask & (mask - 1u)))) {
             return CDISASM_STATUS_INVALID_INSTRUCTION;
         }
 #if !USE_EXTRA_OPCODES

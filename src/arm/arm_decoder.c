@@ -1155,6 +1155,8 @@ cdisasm_status cdisasm_arm_decode_a32_neon(uint32_t canonical_word, cdisasm_arm_
 
         element_size = (uint8_t)(1u << element_shift);
         if (ordinary) {
+            /* Polynomial VMULL uses size 2 for 64-bit inputs. */
+            if ((canonical_word & 0x0f00u) == 0x0e00u && element_shift == 2u) element_size = 8u;
             instruction->name_id = CDISASM_ARM_NAME_VMULL;
             destination_access = CDISASM_OPERAND_ACCESS_WRITE;
         } else if (saturating_form == UINT32_C(0xf2800900)) {
