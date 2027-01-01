@@ -126,11 +126,13 @@ ctest --test-dir build -C Release -LE retro-reference --output-on-failure
 
 The `retro-reference` label selects 11 additional Z80 and M680X checks.
 They compare against specific Linux tools, libraries and manuals in
-`~/.cache/retro-work`. See `tools/data/{z80,m680x}/sources.json` and
+`~/.cache/retro-work`, or in the directory given with
+`-DCDISASM_RETRO_WORK=<directory>`. See `tools/data/{z80,m680x}/sources.json` and
 `validation/oracle_capabilities.json` under each architecture for the
 relative paths and hashes. The M680X checks use the system Python with
 Capstone bindings. With these dependencies installed, omit `-LE retro-reference`
-to run the complete suite. Missing or changed references cause failures.
+to run the complete suite. A check whose
+references are missing is skipped; a changed reference causes a failure.
 
 ## Use
 
