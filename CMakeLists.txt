@@ -938,7 +938,7 @@ if(CDISASM_VERIFY_GENERATED)
 
     if(USE_ARCH_PPC)
         add_custom_command(TARGET cdisasm_check_generated POST_BUILD
-            COMMAND "${Python3_EXECUTABLE}" -B
+            COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/isa_codegen/generate_ppc.py" --check
             COMMENT "Checking the generated PowerPC descriptor tables"
             VERBATIM)
@@ -7535,7 +7535,8 @@ if(_cdisasm_has_tests AND BUILD_TESTING AND USE_ARCH_MOS65XX)
                     COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/mos65xx_secondary.py"
                         --strict --work-dir "${CMAKE_CURRENT_BINARY_DIR}/mos65xx-secondary-cases"
                         --output "${CMAKE_CURRENT_BINARY_DIR}/mos65xx-secondary.json")
-                set_tests_properties(cdisasm_mos65xx_secondary PROPERTIES LABELS "mos65xx;differential" TIMEOUT 600)
+                set_tests_properties(cdisasm_mos65xx_secondary PROPERTIES LABELS "mos65xx;differential"
+                    ENVIRONMENT "${_cdisasm_retro_env}" TIMEOUT 600)
             endif()
             if(CDISASM_EFFECTIVE_USE_DISASM_FORMAT)
                 add_executable(mos65xx_sweep tools/validation/mos65xx_sweep.c)

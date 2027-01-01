@@ -132,7 +132,10 @@ They compare against specific Linux tools, libraries and manuals in
 relative paths and hashes. The M680X checks use the system Python with
 Capstone bindings. With these dependencies installed, omit `-LE retro-reference`
 to run the complete suite. A check whose
-references are missing is skipped; a changed reference causes a failure.
+references are missing is skipped. Within a tool or manual list, a changed
+file fails the check even if an earlier entry is missing. M680X also pins
+manuals listed in `tools/data/m680x/validation/inventory.json` and checks
+system Perl only after the required cached tools are present.
 
 ## Use
 
